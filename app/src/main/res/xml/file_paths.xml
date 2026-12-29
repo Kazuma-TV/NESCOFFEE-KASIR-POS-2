@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path name="shared_cache" path="." />
+    <files-path name="backups" path="backups/" />
+    <files-path name="snapshots" path="snapshots/" />
+    <files-path name="exports" path="exports/" />
+    <files-path name="backgrounds" path="backgrounds/" />
+    <files-path name="menu_images" path="menu_images/" />
+    <files-path name="voice_packs" path="voice_packs/" />
+    <files-path name="custom_chimes" path="custom_chimes/" />
+</paths>

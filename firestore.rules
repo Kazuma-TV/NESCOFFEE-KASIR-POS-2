@@ -1,0 +1,96 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidBackupMeta(data) {
+      return data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 10 &&
+             data.appVersion is string && data.appVersion.size() >= 1 && data.appVersion.size() <= 32 &&
+             data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 50 &&
+             data.sha256 is string && data.sha256.size() == 64 && data.sha256.matches('^[0-9a-fA-F]{64}$') &&
+             data.rawBytes is int && data.rawBytes >= 1 && data.rawBytes <= 30000000 &&
+             data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 120 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBackupChunk(data) {
+      return data.index is int && data.index >= 0 && data.index <= 49 &&
+             data.data is string && data.data.size() >= 1 && data.data.size() <= 750000 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/backups/{backupId} {
+      allow get: if isOwner(userId) && isValidId(backupId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(backupId) &&
+                       incoming().keys().hasAll([
+                         'schemaVersion', 'appVersion', 'chunkCount', 'sha256',
+                         'rawBytes', 'storeName', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'schemaVersion', 'appVersion', 'chunkCount', 'sha256',
+                         'rawBytes', 'storeName', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidBackupMeta(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(backupId) &&
+                       isValidBackupMeta(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'schemaVersion', 'appVersion', 'chunkCount', 'sha256',
+                         'rawBytes', 'storeName', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(backupId);
+
+      match /chunks/{chunkId} {
+        allow get: if isOwner(userId) && isValidId(backupId) && isValidId(chunkId);
+        allow list: if isOwner(userId) && isValidId(backupId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(backupId) &&
+                         isValidId(chunkId) &&
+                         incoming().keys().hasAll(['index', 'data', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['index', 'data', 'updatedAt']) &&
+                         isValidBackupChunk(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(backupId) &&
+                         isValidId(chunkId) &&
+                         isValidBackupChunk(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'index', 'data', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(backupId) && isValidId(chunkId);
+      }
+    }
+  }
+}

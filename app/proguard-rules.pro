@@ -1,0 +1,23 @@
+-keepattributes Signature,*Annotation*,EnclosingMethod,InnerClasses,SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
+-keep @androidx.room.Entity class * { *; }
+-keepclassmembers class * { @androidx.room.TypeConverter *; }
+-keep class com.aistudio.nescoffee.kasirpos.data.db.** { *; }
+-keepclasseswithmembers class * { @com.squareup.moshi.FromJson <methods>; @com.squareup.moshi.ToJson <methods>; }
+-keep class com.squareup.moshi.** { *; }
+-keep @com.squareup.moshi.JsonClass class * { *; }
+-keepclassmembers @com.squareup.moshi.JsonClass class * { <init>(...); *; }
+-keep class *JsonAdapter { *; }
+-dontwarn kotlinx.coroutines.**
+-keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
+-keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}
+-keepclassmembers class * extends androidx.datastore.preferences.protobuf.GeneratedMessageLite { <fields>; }
+-keep class com.google.zxing.** { *; }
+-dontwarn com.google.zxing.**
+-dontwarn coil.**
+-keep class * extends androidx.work.Worker { <init>(android.content.Context, androidx.work.WorkerParameters); }
+-keep class * extends androidx.work.CoroutineWorker { <init>(android.content.Context, androidx.work.WorkerParameters); }
+-keep class com.aistudio.nescoffee.kasirpos.qris.** { *; }
+-dontwarn com.google.firebase.**
+-dontwarn androidx.credentials.**

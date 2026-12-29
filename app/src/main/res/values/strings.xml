@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">Nescaffee</string>
+    <string name="app_display_name">Nescaffee Kasir</string>
+    <string name="app_version_label">v2.0.6</string>
+    <string name="qris_listener_service_label">Pendengar Notifikasi QRIS Nescaffee</string>
+    <string name="qris_keep_alive_channel_name">Layanan Suara QRIS</string>
+    <string name="qris_keep_alive_channel_desc">Menjaga pendengar notifikasi QRIS tetap siap membacakan pembayaran masuk.</string>
+    <string name="qris_keep_alive_title">Suara QRIS Aktif</string>
+    <string name="qris_keep_alive_text">Siap mendeteksi dan membacakan pembayaran QRIS masuk secara offline.</string>
+    <string name="reminder_channel_name">Pengingat Operasional</string>
+    <string name="reminder_channel_desc">Pengingat tutup kasir, stok menipis, dan backup data kedai.</string>
+</resources>

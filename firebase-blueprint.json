@@ -1,0 +1,94 @@
+{
+  "entities": {
+    "CloudBackupMeta": {
+      "title": "CloudBackupMeta",
+      "description": "Metadata cadangan Cloud Backup terkompresi milik satu pengguna Google (terisolasi di bawah /users/{userId}).",
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "type": "integer",
+          "description": "Versi skema JSON backup (1..10)."
+        },
+        "appVersion": {
+          "type": "string",
+          "description": "Versi aplikasi saat cadangan dibuat (maks 32 karakter)."
+        },
+        "chunkCount": {
+          "type": "integer",
+          "description": "Jumlah potongan Base64+GZIP di subkoleksi chunks (1..50)."
+        },
+        "sha256": {
+          "type": "string",
+          "description": "Checksum SHA-256 hex dari payload JSON mentah (64 karakter)."
+        },
+        "rawBytes": {
+          "type": "integer",
+          "description": "Ukuran byte JSON mentah sebelum kompresi (1..30000000)."
+        },
+        "storeName": {
+          "type": "string",
+          "description": "Nama kedai saat cadangan dibuat (1..120 karakter)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) saat cadangan pertama dibuat; immutable."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) saat cadangan terakhir diperbarui."
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "appVersion",
+        "chunkCount",
+        "sha256",
+        "rawBytes",
+        "storeName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudBackupChunk": {
+      "title": "CloudBackupChunk",
+      "description": "Potongan Base64+GZIP dari payload JSON cadangan pengguna.",
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "integer",
+          "description": "Indeks urutan potongan (0..49)."
+        },
+        "data": {
+          "type": "string",
+          "description": "Potongan string Base64 terkompresi GZIP (1..750000 karakter)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) saat potongan ditulis."
+        }
+      },
+      "required": [
+        "index",
+        "data",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/backups/{backupId}": {
+      "schema": {
+        "$ref": "#/entities/CloudBackupMeta"
+      },
+      "description": "Metadata cadangan cloud per pengguna (saat ini backupId = 'latest')."
+    },
+    "/users/{userId}/backups/{backupId}/chunks/{chunkId}": {
+      "schema": {
+        "$ref": "#/entities/CloudBackupChunk"
+      },
+      "description": "Potongan terkompresi dari cadangan cloud milik pengguna."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Nescaffee Kasir",
+  "description": "Aplikasi POS kedai kopi offline-first Nescaffee Kasir v2.0.6 dengan desain Liquid Glass Doff, gradasi kustom, teks & puzzle urutan suara QRIS, generator naskah audio, auto-match audio massal, dan Firebase Cloud Backup.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
