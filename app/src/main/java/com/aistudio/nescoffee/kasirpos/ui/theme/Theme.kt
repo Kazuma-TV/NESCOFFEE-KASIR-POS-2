@@ -40,25 +40,75 @@ import com.aistudio.nescoffee.kasirpos.data.settings.ThemeMode
 import java.util.Calendar
 import java.util.concurrent.ConcurrentHashMap
 
+enum class GlassSurfaceRole {
+    PILL,
+    CARD,
+    SIDEBAR_CARD
+}
+
 @Immutable
 data class LiquidGlassTokens(
-    val isDark: Boolean, val highContrast: Boolean, val blurIntensity: Float, val discreteBlurDp: Int,
-    val renderEffectAllowed: Boolean, val rimLightEnabled: Boolean, val cardFill: Color, val cardFillElevated: Color,
-    val pillFill: Color, val pillActiveFill: Color, val dividerColor: Color, val textPrimary: Color,
-    val textSecondary: Color, val baseBackground: Color, val scrimColor: Color, val rimWidthDp: Float,
-    val accentPrimary: Color, val accentDeep: Color,
-    val sidebarBlurIntensity: Float = 0.65f, val sidebarDiscreteBlurDp: Int = 14,
-    val sidebarRenderEffectAllowed: Boolean = false
+    val isDark: Boolean,
+    val highContrast: Boolean,
+    val blurIntensity: Float,
+    val discreteBlurDp: Int,
+    val renderEffectAllowed: Boolean,
+    val rimLightEnabled: Boolean,
+    val cardFill: Color,
+    val cardFillElevated: Color,
+    val pillFill: Color,
+    val pillActiveFill: Color,
+    val dividerColor: Color,
+    val textPrimary: Color,
+    val textSecondary: Color,
+    val baseBackground: Color,
+    val scrimColor: Color,
+    val rimWidthDp: Float,
+    val accentPrimary: Color,
+    val accentDeep: Color,
+    val cardBlurIntensity: Float = blurIntensity,
+    val cardDiscreteBlurDp: Int = discreteBlurDp,
+    val cardRenderEffectAllowed: Boolean = renderEffectAllowed,
+    val sidebarBlurIntensity: Float = 0.65f,
+    val sidebarMaxBlurDp: Float = 19.7f,
+    val sidebarDiscreteBlurDp: Int = 14,
+    val sidebarRenderEffectAllowed: Boolean = false,
+    val sidebarCardBlurIntensity: Float = 0.65f,
+    val sidebarCardFill: Color = cardFillElevated,
+    val sidebarCardItemFill: Color = cardFill,
+    val sidebarCardRimAlpha: Float = 0.28f
 )
 
 object LiquidGlassThemePolicy {
     val BLUR_BUCKETS_DP = intArrayOf(0, 4, 8, 14, 20, 26)
+
     fun quantizeBlurDp(intensity: Float): Int {
         val c = intensity.coerceIn(0f, 1f)
         return BLUR_BUCKETS_DP[when {
             c <= 0.04f -> 0; c < 0.25f -> 1; c < 0.45f -> 2; c < 0.68f -> 3; c < 0.88f -> 4; else -> 5
         }]
     }
+
+    /**
+     * Radius blur maksimum backdrop sidebar kontinu tanpa dead-zone:
+     * <= 0.0001f -> 0dp, > 0.0001f -> 0.6dp..30.0dp.
+     */
+    fun resolveSidebarBlurDp(intensity: Float): Float {
+        val c = intensity.coerceIn(0f, 1f)
+        if (c <= 0.0001f) return 0f
+        return (0.6f + c * 29.4f).coerceAtMost(30f)
+    }
+
+    /**
+     * Radius blur aktif realtime mengikuti posisi geser drawer (0f..1f).
+     */
+    fun resolveActiveSidebarBlurPx(maxRadiusPx: Float, drawerProgress: Float): Float {
+        val p = drawerProgress.coerceIn(0f, 1f)
+        if (p <= 0.002f || maxRadiusPx <= 0.25f) return 0f
+        val active = maxRadiusPx * p
+        return if (active < 0.25f) 0f else active
+    }
+
     fun resolveIsDark(mode: ThemeMode, systemDark: Boolean, hourOfDay: Int, darkStartHour: Int, darkEndHour: Int): Boolean = when (mode) {
         ThemeMode.TERANG -> false; ThemeMode.GELAP -> true; ThemeMode.IKUTI_SISTEM -> systemDark
         ThemeMode.JADWAL -> when {
@@ -67,32 +117,83 @@ object LiquidGlassThemePolicy {
             else -> hourOfDay >= darkStartHour || hourOfDay < darkEndHour
         }
     }
+
     fun resolveRenderEffectAllowed(
         apiLevel: Int, discreteBlurDp: Int, effectLevel: EffectLevel, motionLevel: MotionLevel,
         highContrast: Boolean, isLowRamDevice: Boolean
     ): Boolean = apiLevel >= Build.VERSION_CODES.S && discreteBlurDp > 0 && effectLevel == EffectLevel.PENUH &&
         motionLevel != MotionLevel.HEMAT && motionLevel != MotionLevel.MATI && !highContrast && !isLowRamDevice
 
+    /**
+     * Guard blur backdrop sidebar: hanya dimatikan pada kondisi ekstrem
+     * (API < 31, Low-RAM, MotionLevel.MATI, atau Kontras Tinggi Hidup).
+     */
+    fun resolveSidebarBackdropBlurAllowed(
+        apiLevel: Int,
+        maxBlurDp: Float,
+        motionLevel: MotionLevel,
+        highContrast: Boolean,
+        isLowRamDevice: Boolean
+    ): Boolean = apiLevel >= Build.VERSION_CODES.S && maxBlurDp > 0f &&
+        motionLevel != MotionLevel.MATI && !highContrast && !isLowRamDevice
+
     fun buildTokens(settings: AppSettings, isDark: Boolean, highContrast: Boolean, isLowRamDevice: Boolean, apiLevel: Int = Build.VERSION.SDK_INT): LiquidGlassTokens {
-        val blur = settings.glassBlurIntensity.coerceIn(0f, 1f)
-        val blurDp = quantizeBlurDp(blur)
-        val hasCustomBg = settings.customBgPath.isNotBlank()
-        val cardAlpha = if (highContrast) (if (isDark) 0.90f else 0.95f) else {
-            val minA = if (hasCustomBg) 0.50f else 0.34f
-            val maxA = if (isDark) 0.80f else 0.88f
-            minA + (maxA - minA) * blur
-        }
+        val pillBlur = settings.glassBlurIntensity.coerceIn(0f, 1f)
+        val pillBlurDp = quantizeBlurDp(pillBlur)
+
+        val cardBlur = settings.cardGlassBlurIntensity.coerceIn(0f, 1f)
+        val cardBlurDp = quantizeBlurDp(cardBlur)
+
         val sidebarBlur = settings.sidebarGlassBlurIntensity.coerceIn(0f, 1f)
+        val sidebarMaxBlurDp = resolveSidebarBlurDp(sidebarBlur)
         val sidebarBlurDp = quantizeBlurDp(sidebarBlur)
+
+        val sidebarCardBlur = settings.sidebarCardBlurIntensity.coerceIn(0f, 1f)
+
+        val hasCustomBg = settings.customBgPath.isNotBlank()
         val cardBase = if (isDark) Color(0xFF1A1B20) else Color(0xFFFFFFFF)
         val elevatedBase = if (isDark) Color(0xFF23252C) else Color(0xFFFFFFFF)
+
+        // Kartu utama (Slider 2: card_glass_blur_intensity)
+        val cardAlpha = if (highContrast) (if (isDark) 0.92f else 0.96f) else {
+            val minA = if (hasCustomBg) 0.24f else 0.16f
+            val maxA = if (isDark) 0.86f else 0.92f
+            minA + (maxA - minA) * cardBlur
+        }
+        // Pill/Chip/CartDock/BottomNav (Slider 1: glass_blur_intensity)
+        val pillAlpha = if (highContrast) (if (isDark) 0.92f else 0.96f) else {
+            val minA = if (hasCustomBg) 0.26f else 0.18f
+            val maxA = if (isDark) 0.88f else 0.94f
+            minA + (maxA - minA) * pillBlur
+        }
+        // Panel drawer & kartu menu di dalam sidebar (Slider 4: sidebar_card_blur_intensity)
+        // Rentang tegas dari 0% (bening transparan) sampai 100% (frosted matte tebal).
+        val sidebarPanelAlpha = if (highContrast) (if (isDark) 0.95f else 0.98f) else {
+            val minA = if (isDark) 0.08f else 0.12f
+            val maxA = if (isDark) 0.92f else 0.95f
+            minA + (maxA - minA) * sidebarCardBlur
+        }
+        val sidebarItemAlpha = if (highContrast) (if (isDark) 0.24f else 0.18f) else {
+            val minA = 0.0f
+            val maxA = if (isDark) 0.20f else 0.56f
+            minA + (maxA - minA) * sidebarCardBlur
+        }
+        val sidebarRimAlpha = if (isDark) {
+            0.10f + 0.34f * sidebarCardBlur
+        } else {
+            0.22f + 0.68f * sidebarCardBlur
+        }
+
         return LiquidGlassTokens(
-            isDark = isDark, highContrast = highContrast, blurIntensity = blur, discreteBlurDp = blurDp,
-            renderEffectAllowed = resolveRenderEffectAllowed(apiLevel, blurDp, settings.effectLevel, settings.motionLevel, highContrast, isLowRamDevice),
+            isDark = isDark,
+            highContrast = highContrast,
+            blurIntensity = pillBlur,
+            discreteBlurDp = pillBlurDp,
+            renderEffectAllowed = resolveRenderEffectAllowed(apiLevel, pillBlurDp, settings.effectLevel, settings.motionLevel, highContrast, isLowRamDevice),
             rimLightEnabled = settings.rimLightEnabled,
             cardFill = cardBase.copy(alpha = cardAlpha),
-            cardFillElevated = elevatedBase.copy(alpha = (cardAlpha + 0.08f).coerceAtMost(if (highContrast) 0.96f else 0.92f)),
-            pillFill = cardBase.copy(alpha = (cardAlpha + 0.04f).coerceAtMost(0.92f)),
+            cardFillElevated = elevatedBase.copy(alpha = (cardAlpha + 0.06f).coerceAtMost(if (highContrast) 0.96f else 0.94f)),
+            pillFill = elevatedBase.copy(alpha = pillAlpha),
             pillActiveFill = if (isDark) Color.White.copy(alpha = 0.14f) else BrandColors.CrimsonMain.copy(alpha = 0.12f),
             dividerColor = if (isDark) Color.White.copy(alpha = if (highContrast) 0.22f else 0.11f) else Color.Black.copy(alpha = if (highContrast) 0.18f else 0.08f),
             textPrimary = if (isDark) BrandColors.DarkText else BrandColors.LightText,
@@ -100,9 +201,19 @@ object LiquidGlassThemePolicy {
             baseBackground = if (isDark) BrandColors.DarkBase else BrandColors.LightBase,
             scrimColor = Color.Black.copy(alpha = if (isDark) 0.62f else 0.42f),
             rimWidthDp = if (highContrast) 1.25f else 1.0f,
-            accentPrimary = BrandColors.CrimsonMain, accentDeep = BrandColors.CrimsonDeep,
-            sidebarBlurIntensity = sidebarBlur, sidebarDiscreteBlurDp = sidebarBlurDp,
-            sidebarRenderEffectAllowed = resolveRenderEffectAllowed(apiLevel, sidebarBlurDp, settings.effectLevel, settings.motionLevel, highContrast, isLowRamDevice)
+            accentPrimary = BrandColors.CrimsonMain,
+            accentDeep = BrandColors.CrimsonDeep,
+            cardBlurIntensity = cardBlur,
+            cardDiscreteBlurDp = cardBlurDp,
+            cardRenderEffectAllowed = resolveRenderEffectAllowed(apiLevel, cardBlurDp, settings.effectLevel, settings.motionLevel, highContrast, isLowRamDevice),
+            sidebarBlurIntensity = sidebarBlur,
+            sidebarMaxBlurDp = sidebarMaxBlurDp,
+            sidebarDiscreteBlurDp = sidebarBlurDp,
+            sidebarRenderEffectAllowed = resolveSidebarBackdropBlurAllowed(apiLevel, sidebarMaxBlurDp, settings.motionLevel, highContrast, isLowRamDevice),
+            sidebarCardBlurIntensity = sidebarCardBlur,
+            sidebarCardFill = elevatedBase.copy(alpha = sidebarPanelAlpha),
+            sidebarCardItemFill = cardBase.copy(alpha = sidebarItemAlpha),
+            sidebarCardRimAlpha = sidebarRimAlpha
         )
     }
 }

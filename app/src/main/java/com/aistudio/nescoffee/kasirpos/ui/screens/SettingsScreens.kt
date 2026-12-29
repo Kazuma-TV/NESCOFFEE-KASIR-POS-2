@@ -78,6 +78,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -105,6 +106,8 @@ import com.aistudio.nescoffee.kasirpos.ui.components.SlidingPillRow
 import com.aistudio.nescoffee.kasirpos.ui.motion.DisplayRefreshRateController
 import com.aistudio.nescoffee.kasirpos.ui.navigation.SettingsSubRoute
 import com.aistudio.nescoffee.kasirpos.ui.theme.BrandColors
+import com.aistudio.nescoffee.kasirpos.ui.theme.CustomBackgroundLayer
+import com.aistudio.nescoffee.kasirpos.ui.theme.GlassSurfaceRole
 import com.aistudio.nescoffee.kasirpos.ui.theme.LocalLiquidGlassTokens
 import com.aistudio.nescoffee.kasirpos.ui.theme.colorToHex
 import com.aistudio.nescoffee.kasirpos.ui.theme.liquidGlassBackdrop
@@ -123,6 +126,8 @@ import com.google.zxing.MultiFormatReader
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.GlobalHistogramBinarizer
 import com.google.zxing.common.HybridBinarizer
+import java.io.File
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -268,11 +273,14 @@ fun TampilanSettingsScreen(
 ) {
     val tokens = LocalLiquidGlassTokens.current
     val context = LocalContext.current
+    val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     var bgNotice by remember { mutableStateOf("") }
     var bgNoticeIsError by remember { mutableStateOf(false) }
     var blurSlider by remember(settings.glassBlurIntensity) { mutableFloatStateOf(settings.glassBlurIntensity) }
+    var cardBlurSlider by remember(settings.cardGlassBlurIntensity) { mutableFloatStateOf(settings.cardGlassBlurIntensity) }
     var sidebarBlurSlider by remember(settings.sidebarGlassBlurIntensity) { mutableFloatStateOf(settings.sidebarGlassBlurIntensity) }
+    var sidebarCardBlurSlider by remember(settings.sidebarCardBlurIntensity) { mutableFloatStateOf(settings.sidebarCardBlurIntensity) }
     var gradSlider by remember(settings.gradientIntensity) { mutableFloatStateOf(settings.gradientIntensity) }
     var blendSlider by remember(settings.gradientBlendIntensity) { mutableFloatStateOf(settings.gradientBlendIntensity) }
     var scrimSlider by remember(settings.customBgScrim) { mutableFloatStateOf(settings.customBgScrim) }
@@ -336,20 +344,38 @@ fun TampilanSettingsScreen(
                     .liquidGlassBackdrop(
                         cornerRadius = 24.dp,
                         elevated = true,
-                        clipShape = previewShape
+                        clipShape = previewShape,
+                        role = GlassSurfaceRole.CARD
                     )
             )
             Column(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Pratinjau Liquid Glass Doff", style = MaterialTheme.typography.labelMedium, color = tokens.textSecondary)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Pratinjau Liquid Glass Doff", style = MaterialTheme.typography.labelMedium, color = tokens.textSecondary)
+                    Box(
+                        modifier = Modifier
+                            .liquidGlassSurface(cornerRadius = 999.dp, role = GlassSurfaceRole.PILL)
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            "Pill ${(blurSlider * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = tokens.textPrimary
+                        )
+                    }
+                }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(settings.storeName.ifBlank { "Nescaffee Kasir" }, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = tokens.textPrimary)
                     AppMoneyText(amount = 28_000L, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = tokens.accentPrimary)
                 }
                 Text(
-                    "Blur pill/kartu: ${tokens.discreteBlurDp}dp • Sidebar: ${tokens.sidebarDiscreteBlurDp}dp • Rim: ${if (settings.rimLightEnabled) "Aktif" else "Mati"}",
+                    "Pill: ${(blurSlider * 100).toInt()}% (${tokens.discreteBlurDp}dp) • Kartu: ${(cardBlurSlider * 100).toInt()}% (${tokens.cardDiscreteBlurDp}dp) • Sidebar BG: ${(sidebarBlurSlider * 100).toInt()}% (${String.format(Locale.US, "%.1f", tokens.sidebarMaxBlurDp)}dp) • Kartu SB: ${(sidebarCardBlurSlider * 100).toInt()}%",
                     style = MaterialTheme.typography.labelSmall,
                     color = tokens.textSecondary
                 )
@@ -513,7 +539,7 @@ fun TampilanSettingsScreen(
                         },
                         shape = RoundedCornerShape(999.dp),
                         color = Color.Transparent,
-                        modifier = Modifier.heightIn(min = 48.dp).liquidGlassSurface(cornerRadius = 999.dp)
+                        modifier = Modifier.heightIn(min = 48.dp).liquidGlassSurface(cornerRadius = 999.dp, role = GlassSurfaceRole.PILL)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -641,17 +667,66 @@ fun TampilanSettingsScreen(
         SliderSettingRow("Intensitas Gradasi", gradSlider, onValueChange = { gradSlider = it }) {
             onUpdate { it.copy(gradientIntensity = gradSlider) }
         }
-        SliderSettingRow("Intensitas Blur Pill & Kartu", blurSlider, onValueChange = { blurSlider = it }) {
+        SectionLabel("4 Kontrol Blur Independen")
+        SliderSettingRow(
+            label = "Blur Pill",
+            value = blurSlider,
+            valueText = "${(blurSlider * 100).toInt()}% • ${tokens.discreteBlurDp} dp",
+            onValueChange = { blurSlider = it }
+        ) {
             onUpdate { it.copy(glassBlurIntensity = blurSlider) }
         }
-        SliderSettingRow("Intensitas Blur Sidebar", sidebarBlurSlider, onValueChange = { sidebarBlurSlider = it }) {
+        SliderSettingRow(
+            label = "Blur Kartu Utama",
+            value = cardBlurSlider,
+            valueText = "${(cardBlurSlider * 100).toInt()}% • ${tokens.cardDiscreteBlurDp} dp",
+            onValueChange = { cardBlurSlider = it }
+        ) {
+            onUpdate { it.copy(cardGlassBlurIntensity = cardBlurSlider) }
+        }
+        SliderSettingRow(
+            label = "Blur Backdrop Sidebar",
+            value = sidebarBlurSlider,
+            valueText = "${(sidebarBlurSlider * 100).toInt()}% • ${String.format(Locale.US, "%.1f", tokens.sidebarMaxBlurDp)} dp",
+            onValueChange = { sidebarBlurSlider = it }
+        ) {
             onUpdate { it.copy(sidebarGlassBlurIntensity = sidebarBlurSlider) }
         }
+        SliderSettingRow(
+            label = "Blur Kartu Sidebar",
+            value = sidebarCardBlurSlider,
+            valueText = "${(sidebarCardBlurSlider * 100).toInt()}%",
+            onValueChange = { sidebarCardBlurSlider = it }
+        ) {
+            onUpdate { it.copy(sidebarCardBlurIntensity = sidebarCardBlurSlider) }
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            OutlinedButton(
+                onClick = {
+                    blurSlider = 0.65f
+                    cardBlurSlider = 0.65f
+                    sidebarBlurSlider = 0.65f
+                    sidebarCardBlurSlider = 0.65f
+                    onUpdate {
+                        it.copy(
+                            glassBlurIntensity = 0.65f,
+                            cardGlassBlurIntensity = 0.65f,
+                            sidebarGlassBlurIntensity = 0.65f,
+                            sidebarCardBlurIntensity = 0.65f
+                        )
+                    }
+                },
+                shape = RoundedCornerShape(999.dp),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("btn_reset_glass_blur")
+            ) {
+                Text("Reset Kaca & Blur")
+            }
+        }
         Text(
-            text = if (tokens.sidebarRenderEffectAllowed && tokens.sidebarDiscreteBlurDp > 0) {
-                "Blur kaca sidebar aktif (${tokens.sidebarDiscreteBlurDp}dp) pada latar saat sidebar dibuka. Teks & ikon tetap 100% tajam; otomatis dilewati saat gestur geser."
+            text = if (tokens.sidebarRenderEffectAllowed && tokens.sidebarMaxBlurDp > 0f) {
+                "Blur backdrop sidebar realtime aktif (maks ${String.format(Locale.US, "%.1f", tokens.sidebarMaxBlurDp)} dp) mengikuti gestur geser. Teks & ikon tetap 100% tajam."
             } else {
-                "Blur kaca sidebar otomatis dilewati pada mode Hemat/Mati, Kontras Tinggi Hidup, RAM rendah, Android < 12, atau nilai 0%."
+                "Blur backdrop sidebar hanya dimatikan pada mode Mati, Kontras Tinggi Hidup, RAM rendah, Android < 12, atau nilai 0%."
             },
             style = MaterialTheme.typography.labelSmall,
             color = tokens.textSecondary
@@ -712,11 +787,48 @@ fun TampilanSettingsScreen(
                 onUpdate { it.copy(customBgScrim = scrimSlider) }
             }
             val blurDpPreview = CustomBackgroundStorage.computeBackgroundBlurRadiusDp(bgBlurSlider)
+            val blurPxPreview = with(density) { blurDpPreview.dp.toPx() }
+            val blurKeyPreview = CustomBackgroundStorage.computeBackgroundBlurQuantizedKey(blurPxPreview)
+            val stackRadiusPreview = CustomBackgroundStorage.computeStackBlurRadius(bgBlurSlider)
             val isGpuBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-            val blurValueText = if (bgBlurSlider <= 0f) {
+            val bgPreviewShape = remember { RoundedCornerShape(18.dp) }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(140.dp)
+                    .clip(bgPreviewShape)
+                    .border(1.dp, tokens.dividerColor, bgPreviewShape)
+                    .background(tokens.baseBackground)
+            ) {
+                CustomBackgroundLayer(
+                    originalPath = settings.customBgPath,
+                    blurredPath = settings.customBgBlurredPath,
+                    blurNormalized = bgBlurSlider,
+                    opacity = bgOpacitySlider,
+                    scrim = scrimSlider,
+                    isDark = tokens.isDark,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(10.dp)
+                        .liquidGlassSurface(cornerRadius = 999.dp, role = GlassSurfaceRole.PILL)
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "Pratinjau Latar Langsung",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = tokens.textPrimary
+                    )
+                }
+            }
+
+            val blurValueText = if (bgBlurSlider <= 0.0001f) {
                 "0% (Tajam)"
             } else {
-                "${(bgBlurSlider * 100).toInt()}% • ${String.format(java.util.Locale.US, "%.1f dp", blurDpPreview)}"
+                "${(bgBlurSlider * 100).toInt()}% • ${String.format(Locale.US, "%.1f dp", blurDpPreview)}"
             }
             SliderSettingRow(
                 label = "Blur Foto Latar",
@@ -738,12 +850,18 @@ fun TampilanSettingsScreen(
                     }
                 }
             }
-            Text(
-                text = if (isGpuBlur) {
-                    "Blur foto latar GPU realtime aktif (0% tajam → 100% 28 dp, tanpa dead-zone)."
+            val bgDiagnosticText = if (isGpuBlur) {
+                if (blurKeyPreview <= 0) {
+                    "GPU • Tanpa blur • custom_bg.jpg"
                 } else {
-                    "Mode kompatibilitas Android < 12: blur dihitung ulang ke file cache unik saat slider dilepas."
-                },
+                    "GPU • ${String.format(Locale.US, "%.1f", blurDpPreview)} dp (${String.format(Locale.US, "%.1f", blurKeyPreview / 2f)} px) • custom_bg.jpg"
+                }
+            } else {
+                val fileName = File(settings.customBgBlurredPath).name.ifBlank { "custom_bg.jpg" }
+                "CPU pre-blur • r=$stackRadiusPreview • $fileName"
+            }
+            Text(
+                text = bgDiagnosticText,
                 style = MaterialTheme.typography.labelSmall,
                 color = tokens.textSecondary
             )

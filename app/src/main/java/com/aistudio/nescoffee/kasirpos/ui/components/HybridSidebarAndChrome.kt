@@ -69,6 +69,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import android.graphics.RenderEffect as AndroidRenderEffect
+import android.graphics.Shader
+import android.os.Build
+import androidx.compose.ui.graphics.RenderEffect
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import com.aistudio.nescoffee.kasirpos.BuildConfig
 import com.aistudio.nescoffee.kasirpos.data.settings.MotionLevel
 import com.aistudio.nescoffee.kasirpos.ui.motion.AppMotionEngine
@@ -78,12 +83,11 @@ import com.aistudio.nescoffee.kasirpos.ui.motion.rememberEffectiveMotionLevel
 import com.aistudio.nescoffee.kasirpos.ui.navigation.AppRoute
 import com.aistudio.nescoffee.kasirpos.ui.navigation.MainTab
 import com.aistudio.nescoffee.kasirpos.ui.theme.BrandColors
-import com.aistudio.nescoffee.kasirpos.ui.theme.LocalGlassMotionPause
+import com.aistudio.nescoffee.kasirpos.ui.theme.GlassSurfaceRole
+import com.aistudio.nescoffee.kasirpos.ui.theme.LiquidGlassThemePolicy
 import com.aistudio.nescoffee.kasirpos.ui.theme.LocalLiquidGlassTokens
-import com.aistudio.nescoffee.kasirpos.ui.theme.RenderEffectCachePool
 import com.aistudio.nescoffee.kasirpos.ui.theme.liquidGlassBackdrop
 import com.aistudio.nescoffee.kasirpos.ui.theme.liquidGlassRimLight
-import com.aistudio.nescoffee.kasirpos.ui.theme.liquidGlassSurface
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -112,14 +116,14 @@ fun HybridSidebarContainer(
     content: @Composable () -> Unit
 ) {
     val tokens = LocalLiquidGlassTokens.current
-    val motionPaused = LocalGlassMotionPause.current
     val density = LocalDensity.current
     val motion = rememberEffectiveMotionLevel()
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val progress = remember { Animatable(if (isOpen) 1f else 0f) }
-    var isDragging by remember { mutableStateOf(false) }
+    var lastQuantizedHalfPx by remember { mutableStateOf(0) }
+    var lastCachedBlurEffect by remember { mutableStateOf<RenderEffect?>(null) }
 
     val systemLeftInsetPx = WindowInsets.systemGestures.getLeft(density, androidx.compose.ui.unit.LayoutDirection.Ltr)
     val safeStartThresholdPx = systemLeftInsetPx.coerceAtLeast(with(density) { 28.dp.roundToPx() })
@@ -135,7 +139,6 @@ fun HybridSidebarContainer(
         } else {
             progress.animateTo(target, AppMotionEngine.spatialSpring(dampingRatio = 0.88f, stiffness = 420f))
         }
-        isDragging = false
         onDragStateChange(progress.value > 0.005f && progress.value < 0.995f)
     }
 
@@ -156,7 +159,6 @@ fun HybridSidebarContainer(
                         if (startedValid) {
                             keyboard?.hide()
                             focusManager.clearFocus()
-                            isDragging = true
                             onDragStateChange(true)
                         }
                     },
@@ -174,7 +176,6 @@ fun HybridSidebarContainer(
                         if (startedValid) {
                             scope.launch {
                                 progress.animateTo(0f, AppMotionEngine.spatialSpring())
-                                isDragging = false
                                 onDragStateChange(false)
                             }
                         }
@@ -186,7 +187,6 @@ fun HybridSidebarContainer(
                             onOpenChange(shouldOpen)
                             scope.launch {
                                 progress.animateTo(if (shouldOpen) 1f else 0f, AppMotionEngine.spatialSpring())
-                                isDragging = false
                                 onDragStateChange(false)
                             }
                         }
@@ -198,36 +198,51 @@ fun HybridSidebarContainer(
             Modifier
         }
 
-        val sidebarBackdropBlurEffect = remember(
-            tokens.sidebarRenderEffectAllowed,
-            tokens.sidebarDiscreteBlurDp,
-            motionPaused,
-            density.density
-        ) {
-            if (tokens.sidebarRenderEffectAllowed && tokens.sidebarDiscreteBlurDp > 0 && !motionPaused) {
-                RenderEffectCachePool.get(tokens.sidebarDiscreteBlurDp, density.density)
-            } else {
-                null
-            }
-        }
-        val shouldBlurBehindSidebar = progress.value > 0.001f && !isDragging && sidebarBackdropBlurEffect != null
+        val maxSidebarBlurPx = with(density) { tokens.sidebarMaxBlurDp.dp.toPx() }
 
         Box(modifier = Modifier.fillMaxSize().then(gestureMod)) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        renderEffect = if (shouldBlurBehindSidebar) sidebarBackdropBlurEffect else null
+                        val drawerProgress = progress.value.coerceIn(0f, 1f)
+                        val activePx = LiquidGlassThemePolicy.resolveActiveSidebarBlurPx(
+                            maxRadiusPx = maxSidebarBlurPx,
+                            drawerProgress = drawerProgress
+                        )
+                        if (!tokens.sidebarRenderEffectAllowed ||
+                            Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                            activePx <= 0f
+                        ) {
+                            clip = false
+                            renderEffect = null
+                        } else {
+                            // Kuantisasi halus 0.5 px + cache 1 objek RenderEffect aktif terakhir anti-GC.
+                            val quantizedHalfPx = (activePx * 2f).roundToInt().coerceAtLeast(1)
+                            val effect = if (quantizedHalfPx == lastQuantizedHalfPx && lastCachedBlurEffect != null) {
+                                lastCachedBlurEffect
+                            } else {
+                                val r = quantizedHalfPx / 2f
+                                AndroidRenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP)
+                                    .asComposeRenderEffect()
+                                    .also {
+                                        lastQuantizedHalfPx = quantizedHalfPx
+                                        lastCachedBlurEffect = it
+                                    }
+                            }
+                            clip = true
+                            renderEffect = effect
+                        }
                     }
             ) {
                 content()
             }
 
-            if (progress.value > 0.004f) {
+            if (progress.value > 0.002f) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .graphicsLayer { alpha = progress.value }
+                        .graphicsLayer { alpha = progress.value.coerceIn(0f, 1f) }
                         .background(tokens.scrimColor)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -238,7 +253,6 @@ fun HybridSidebarContainer(
                             detectHorizontalDragGestures(
                                 onHorizontalDrag = { _, dragAmount ->
                                     if (dragAmount < 0f || progress.value < 1f) {
-                                        isDragging = true
                                         onDragStateChange(true)
                                         scope.launch {
                                             progress.snapTo((progress.value + dragAmount / drawerWidthPx).coerceIn(0f, 1f))
@@ -246,7 +260,6 @@ fun HybridSidebarContainer(
                                     }
                                 },
                                 onDragCancel = {
-                                    isDragging = false
                                     onDragStateChange(false)
                                 },
                                 onDragEnd = {
@@ -254,7 +267,6 @@ fun HybridSidebarContainer(
                                     onOpenChange(keepOpen)
                                     scope.launch {
                                         progress.animateTo(if (keepOpen) 1f else 0f, AppMotionEngine.spatialSpring())
-                                        isDragging = false
                                         onDragStateChange(false)
                                     }
                                 }
@@ -270,26 +282,29 @@ fun HybridSidebarContainer(
                         .fillMaxHeight()
                         .width(drawerWidthDp)
                         .graphicsLayer {
-                            translationX = -drawerWidthPx * (1f - progress.value)
+                            translationX = -drawerWidthPx * (1f - progress.value.coerceIn(0f, 1f))
                         }
                         .clip(sidebarShape)
                         .liquidGlassRimLight(
                             cornerRadius = 28.dp,
                             isDark = tokens.isDark,
                             enabled = tokens.rimLightEnabled,
-                            strokeWidthDp = tokens.rimWidthDp
+                            strokeWidthDp = tokens.rimWidthDp,
+                            rimAlphaOverride = tokens.sidebarCardRimAlpha
                         )
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         Box(
                             modifier = Modifier
                                 .matchParentSize()
+                                .graphicsLayer {
+                                    alpha = progress.value.coerceIn(0f, 1f)
+                                }
                                 .liquidGlassBackdrop(
                                     cornerRadius = 28.dp,
                                     elevated = true,
-                                    useSidebarBlur = true,
-                                    blurIntensityOverride = tokens.sidebarBlurIntensity,
-                                    clipShape = sidebarShape
+                                    clipShape = sidebarShape,
+                                    role = GlassSurfaceRole.SIDEBAR_CARD
                                 )
                         )
                         SidebarContent(
@@ -438,10 +453,17 @@ private fun SidebarMenuItem(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
-        color = Color.Transparent,
+        color = tokens.sidebarCardItemFill,
         modifier = (if (testTag != null) Modifier.testTag(testTag) else Modifier)
             .fillMaxWidth()
             .heightIn(min = 48.dp)
+            .liquidGlassRimLight(
+                cornerRadius = 16.dp,
+                isDark = tokens.isDark,
+                enabled = tokens.rimLightEnabled && tokens.sidebarCardBlurIntensity > 0.08f,
+                strokeWidthDp = tokens.rimWidthDp * 0.8f,
+                rimAlphaOverride = tokens.sidebarCardRimAlpha * 0.72f
+            )
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -598,7 +620,8 @@ fun FloatingBottomTabBar(
                     .liquidGlassBackdrop(
                         cornerRadius = 999.dp,
                         elevated = true,
-                        clipShape = pillShape
+                        clipShape = pillShape,
+                        role = GlassSurfaceRole.PILL
                     )
             )
             BoxWithConstraints(

@@ -70,6 +70,7 @@ import com.aistudio.nescoffee.kasirpos.ui.model.OrderWithItemsUi
 import com.aistudio.nescoffee.kasirpos.ui.motion.rememberAppHaptics
 import com.aistudio.nescoffee.kasirpos.ui.theme.BrandColors
 import com.aistudio.nescoffee.kasirpos.ui.theme.LocalLiquidGlassTokens
+import com.aistudio.nescoffee.kasirpos.ui.theme.GlassSurfaceRole
 import com.aistudio.nescoffee.kasirpos.ui.theme.liquidGlassSurface
 import com.aistudio.nescoffee.kasirpos.ui.viewmodel.KasirViewModel
 import com.aistudio.nescoffee.kasirpos.util.Formatters
@@ -139,7 +140,7 @@ fun PesananScreen(
                 IconButton(
                     onClick = { haptics.tick(); cardSwipeMode = !cardSwipeMode },
                     modifier = Modifier
-                        .liquidGlassSurface(cornerRadius = 999.dp)
+                        .liquidGlassSurface(cornerRadius = 999.dp, role = GlassSurfaceRole.PILL)
                         .testTag("btn_toggle_pesanan_mode")
                 ) {
                     Icon(

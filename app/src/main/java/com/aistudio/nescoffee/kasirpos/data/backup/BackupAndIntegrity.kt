@@ -51,7 +51,7 @@ import java.util.zip.ZipOutputStream
 
 @JsonClass(generateAdapter = true)
 data class BackupPayload(
-    val schemaVersion: Int = 5,
+    val schemaVersion: Int = 6,
     val appVersion: String = BuildConfig.VERSION_NAME,
     val exportedAt: Long = System.currentTimeMillis(),
     val storeName: String = "Nescaffee Kasir",
@@ -65,6 +65,8 @@ data class BackupPayload(
     val qrisCustomVoiceTokensJson: String = "[]",
     val qrisVoiceScriptMetaJson: String = "{}",
     val qrisVoiceSequenceJson: String = "[]",
+    val cardGlassBlurIntensity: Float? = null,
+    val sidebarCardBlurIntensity: Float? = null,
     val categories: List<CategoryBackup> = emptyList(),
     val menuItems: List<MenuItemBackup> = emptyList(),
     val variantGroups: List<VariantGroupBackup> = emptyList(),
@@ -204,7 +206,7 @@ object LocalBackupManager {
     suspend fun buildPayload(repository: PosRepository, settings: AppSettings): BackupPayload = withContext(Dispatchers.IO) {
         val db = repository.database()
         BackupPayload(
-            schemaVersion = 5,
+            schemaVersion = 6,
             appVersion = BuildConfig.VERSION_NAME,
             exportedAt = System.currentTimeMillis(),
             storeName = settings.storeName,
@@ -218,6 +220,8 @@ object LocalBackupManager {
             qrisCustomVoiceTokensJson = settings.qrisCustomVoiceTokensJson,
             qrisVoiceScriptMetaJson = settings.qrisVoiceScriptMetaJson,
             qrisVoiceSequenceJson = settings.qrisVoiceSequenceJson,
+            cardGlassBlurIntensity = settings.cardGlassBlurIntensity.coerceIn(0f, 1f),
+            sidebarCardBlurIntensity = settings.sidebarCardBlurIntensity.coerceIn(0f, 1f),
             categories = db.catalogDao().getAllCategories().map { CategoryBackup(it.id, it.name, it.sortOrder, it.isActive) },
             menuItems = db.catalogDao().getAllMenuItems().map { MenuItemBackup(it.id, it.categoryId, it.name, it.price, it.costEstimate, it.imagePath, it.description, it.sortOrder, it.isActive) },
             variantGroups = db.catalogDao().getAllVariantGroups().map { VariantGroupBackup(it.id, it.menuItemId, it.name, it.isRequired, it.maxSelect, it.sortOrder) },
@@ -352,7 +356,9 @@ object LocalBackupManager {
                 qrisPhraseRandomEnabled = if (payload.schemaVersion >= 5) payload.qrisPhraseRandomEnabled else it.qrisPhraseRandomEnabled,
                 qrisCustomVoiceTokensJson = if (payload.schemaVersion >= 5) payload.qrisCustomVoiceTokensJson.ifBlank { "[]" } else it.qrisCustomVoiceTokensJson,
                 qrisVoiceScriptMetaJson = if (payload.schemaVersion >= 5) payload.qrisVoiceScriptMetaJson.ifBlank { "{}" } else it.qrisVoiceScriptMetaJson,
-                qrisVoiceSequenceJson = if (payload.schemaVersion >= 5) payload.qrisVoiceSequenceJson.ifBlank { "[]" } else it.qrisVoiceSequenceJson
+                qrisVoiceSequenceJson = if (payload.schemaVersion >= 5) payload.qrisVoiceSequenceJson.ifBlank { "[]" } else it.qrisVoiceSequenceJson,
+                cardGlassBlurIntensity = payload.cardGlassBlurIntensity?.coerceIn(0f, 1f) ?: it.glassBlurIntensity,
+                sidebarCardBlurIntensity = payload.sidebarCardBlurIntensity?.coerceIn(0f, 1f) ?: it.sidebarGlassBlurIntensity
             )
         }
         return payload.orders.size + payload.menuItems.size + payload.ingredients.size + payload.promoGroups.size + payload.cashierSessions.size
@@ -460,6 +466,18 @@ data class ChangelogEntry(val versionName: String, val versionCode: Int, val dat
 
 object AppChangelog {
     val ENTRIES: List<ChangelogEntry> = listOf(
+        ChangelogEntry(
+            versionName = "2.0.7",
+            versionCode = 8,
+            dateLabel = "4 Slider Blur Independen, Blur Sidebar Realtime & Transisi Oklab",
+            notes = listOf(
+                "4 slider blur independen (68 key DataStore): Blur Pill, Blur Kartu Utama, Blur Backdrop Sidebar, dan Blur Kartu Sidebar — dengan migrasi aman dari pengaturan lama.",
+                "Blur backdrop sidebar kini mengikuti gestur geser (drawerProgress 0%–100%) secara realtime tiap frame tanpa loncat, kuantisasi halus 0.5 px, serta bebas beban GPU saat sidebar tertutup.",
+                "Transisi warna gradasi Oklab (~600 ms) yang kalem dan mulus pada 1 kanvas persisten (tetap berjalan halus di mode Hemat, instan 0 ms di mode Mati atau saat drag slider).",
+                "Perbaikan total bug Blur Foto Latar (0%–4% mati, 5%–100% sama rata di Android 13) melalui 1 composable CustomBackgroundLayer berbasis GPU RenderEffect langsung pada custom_bg.jpg (0.5 dp–36.0 dp) tanpa dead-zone, plus pratinjau live & diagnostik 1 baris.",
+                "Pembaruan skema backup ke v6 (kompatibel mundur restore v1–v5, API key & audio biner tetap lokal)."
+            )
+        ),
         ChangelogEntry(
             versionName = "2.0.6",
             versionCode = 7,

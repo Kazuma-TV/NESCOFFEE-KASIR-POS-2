@@ -61,6 +61,7 @@ import com.aistudio.nescoffee.kasirpos.ui.motion.rememberAppHaptics
 import com.aistudio.nescoffee.kasirpos.ui.motion.rememberEffectiveMotionLevel
 import com.aistudio.nescoffee.kasirpos.ui.motion.sharedContainerBounds
 import com.aistudio.nescoffee.kasirpos.ui.theme.BrandColors
+import com.aistudio.nescoffee.kasirpos.ui.theme.GlassSurfaceRole
 import com.aistudio.nescoffee.kasirpos.ui.theme.LocalLiquidGlassTokens
 import com.aistudio.nescoffee.kasirpos.ui.theme.liquidGlassSurface
 import kotlinx.coroutines.CancellationException
@@ -294,7 +295,7 @@ fun <T> SlidingPillRow(
     val haptics = rememberAppHaptics()
 
     val rowModifier = modifier
-        .liquidGlassSurface(cornerRadius = 999.dp)
+        .liquidGlassSurface(cornerRadius = 999.dp, role = GlassSurfaceRole.PILL)
         .padding(4.dp)
         .let { if (scrollable) it.horizontalScroll(rememberScrollState()) else it }
 

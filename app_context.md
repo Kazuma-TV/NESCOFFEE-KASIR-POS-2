@@ -1,6 +1,6 @@
-# Nescaffee Kasir POS — Konteks Aktual Codebase (`v2.0.6`)
+# Nescaffee Kasir POS — Konteks Aktual Codebase (`v2.0.7`)
 
-> Dokumen referensi tunggal yang diverifikasi langsung dari file workspace aktual pada `2026-12-29` (Build `v2.0.6` / `versionCode = 7`). Tidak ada nilai rahasia/password/API key yang dicantumkan.
+> Dokumen referensi tunggal yang diverifikasi langsung dari file workspace aktual pada `2026-12-29` (Build `v2.0.7` / `versionCode = 8`). Tidak ada nilai rahasia/password/API key yang dicantumkan.
 
 ## 1. Identitas Proyek & Versi Stack Aktual
 
@@ -8,7 +8,7 @@
 |---|---|
 | Nama Aplikasi | `Nescaffee Kasir` |
 | `applicationId` / `namespace` | `com.aistudio.nescoffee.kasirpos` (ejaan `nescoffee`) |
-| `versionName` / `versionCode` | `2.0.6` / `7` |
+| `versionName` / `versionCode` | `2.0.7` / `8` |
 | `minSdk` / `targetSdk` / `compileSdk` | `24` / `37` / `37` (minorApiLevel `0`) |
 | Gradle Wrapper | `9.3.1` |
 | AGP | `9.1.1` |
@@ -38,21 +38,21 @@
 | `keystore.properties` / `app/*.jks` | **Tidak ada** → Release APK memakai fallback `debugConfig` (`debug.keystore`) |
 | Build Flags | `-Pr8FastMode=true` (menambahkan `proguard-r8-fast.pro`), `-PskipR8=true` (nonaktif minify/shrink) |
 | Build Command Verified | `./gradlew :app:testDebugUnitTest --no-daemon` lalu `./gradlew :app:exportSignedReleaseApk -Pr8FastMode=true -x lintVitalRelease --no-daemon` |
-| Output Release APK | `app/build/outputs/apk/release/app-release 2.0.6.apk` (disalin ke `public/app-release 2.0.6.apk` & `public/app-release.apk`) |
+| Output Release APK | `app/build/outputs/apk/release/app-release 2.0.7.apk` (disalin ke `public/app-release 2.0.7.apk` & `public/app-release.apk`) |
 | Ukuran APK (semua 3 salinan) | `7,080,407` byte |
-| SHA-256 APK (semua 3 salinan) | `8316ef649424cd7ad615a8faa5aea42308dae895ec1dc1b3c177c88029523070` |
-| `output-metadata.json` | `com.aistudio.nescoffee.kasirpos`, `versionName = "2.0.6"`, `versionCode = 7`, `minSdkVersionForDexing = 24` |
+| SHA-256 APK (semua 3 salinan) | `810ff0aa8f762391dfd249bcea85a34ed451f596fa4e4be739d5e2ec8bbd5819` |
+| `output-metadata.json` | `com.aistudio.nescoffee.kasirpos`, `versionName = "2.0.7"`, `versionCode = 8`, `minSdkVersionForDexing = 24` |
 | Penandatangan (`apksigner`) | `CN=Android Debug, O=Android, C=US` (`SHA-1: cefd263b27c9646223505a49842e398bcc216392`; `SHA-256: 66f6e3d06a3bafb22ecaa70b12ab86f204b604d04f4e19503fc7de2d8990cac8`) |
-| Unit Test JVM & Robolectric | **34 passed, 0 failed, 0 skipped** (`NescaffeeCoreUnitTest`: 31, `VoiceScriptJsonRobolectricTest`: 3) |
-| Audit `TODO` / `FIXME` / `HACK` / paket lama / auth terlarang / API key | **0 temuan** di `app/src/main/java`, `res/values/strings.xml`, `res/xml` |
+| Unit Test JVM & Robolectric | **37 passed, 0 failed, 0 skipped** (`NescaffeeCoreUnitTest`: 34, `VoiceScriptJsonRobolectricTest`: 3) |
+| Audit `TODO` / `FIXME` / `HACK` / paket lama / auth terlarang / API key | **0 temuan** di `app/src/main/java` |
 
-## 3. Peta Struktur Source (`72` file `.kt` di `app/src/main/java/com/aistudio/nescoffee/kasirpos/`)
+## 3. Peta Struktur Source (`73` file `.kt` di `app/src/main/java/com/aistudio/nescoffee/kasirpos/`)
 
 | Paket | File |
 |---|---|
 | Root | `AppContainer.kt`, `MainActivity.kt`, `NescaffeeApp.kt` |
-| `audio/` | `CustomChimeStore.kt`, `GeminiScriptClient.kt` *(baru v2.0.6)*, `LocalTtsEngine.kt`, `QrisChimeSynthesizer.kt`, `QrisPhraseRenderer.kt` *(baru v2.0.6)*, `VoiceClipAutoMatcher.kt` *(baru v2.0.6)*, `VoicePackEngine.kt`, `VoiceScriptGenerator.kt` *(baru v2.0.6)*, `VoiceSequenceModels.kt` *(baru v2.0.6)* |
-| `data/backup/` | `BackupAndIntegrity.kt` (`BackupPayload` `schemaVersion = 5`), `FirebaseCloudBackupManager.kt` |
+| `audio/` | `CustomChimeStore.kt`, `GeminiScriptClient.kt` *(v2.0.6)*, `LocalTtsEngine.kt`, `QrisChimeSynthesizer.kt`, `QrisPhraseRenderer.kt` *(v2.0.6)*, `VoiceClipAutoMatcher.kt` *(v2.0.6)*, `VoicePackEngine.kt`, `VoiceScriptGenerator.kt` *(v2.0.6)*, `VoiceSequenceModels.kt` *(v2.0.6)* |
+| `data/backup/` | `BackupAndIntegrity.kt` (`BackupPayload` `schemaVersion = 6`), `FirebaseCloudBackupManager.kt` |
 | `data/db/` | `NescaffeeDatabase.kt` (Room `v4`, `exportSchema = true`, `MIGRATION_1_2`, `MIGRATION_2_3`, `MIGRATION_3_4`) |
 | `data/db/dao/` | `CatalogDao.kt`, `OperationsDao.kt`, `PayrollAndVoiceDao.kt`, `SalesDao.kt` |
 | `data/db/entity/` | `CatalogEntities.kt`, `OperationsEntities.kt`, `PayrollAndVoiceEntities.kt`, `SalesEntities.kt` |
@@ -66,7 +66,7 @@
 | `ui/navigation/` | `AppNavigationState.kt` |
 | `ui/screens/` | `CatalogAndStockScreens.kt`, `LaporanAndKelolaScreens.kt`, `NewKasirScreen.kt`, `OperationsAndPayrollScreens.kt`, `PayrollSheets.kt` *(v2.0.5)*, `PesananScreen.kt`, `QrisAndDataSettingsScreens.kt`, `SettingsScreens.kt` |
 | `ui/shell/` | `MainShell.kt` |
-| `ui/theme/` | `Color.kt`, `LiquidGlassModifiers.kt`, `Theme.kt`, `Type.kt` |
+| `ui/theme/` | `Color.kt`, `LiquidGlassModifiers.kt`, `OklabColorInterpolator.kt` *(baru v2.0.7)*, `Theme.kt`, `Type.kt` |
 | `ui/viewmodel/` | `KasirViewModel.kt`, `ManageViewModel.kt` |
 | `util/` | `CustomBackgroundStorage.kt`, `Formatters.kt`, `ImageDecodeHelper.kt` *(v2.0.5)*, `PayrollSlipExporter.kt` *(v2.0.5)*, `SecureKeyStorage.kt` *(baru v2.0.6)* |
 | `work/` | `ReminderWorkers.kt` |
@@ -99,12 +99,13 @@ Perubahan skema sebelumnya pada `MIGRATION_1_2`:
 - Kolom baru: `promos.{buyPromoGroupId, freePromoGroupId}`, `orders.{cashPaidAmount, qrisPaidAmount}`, `order_items.isPromoFree`, `daily_closes.{postedCashDelta, postedQrisDelta, orderCountAtClose}`.
 - Normalisasi legacy: `REKENING_QRIS` → `QRIS`, `PERSEN_OMZET` → `PERSEN_LABA`.
 
-## 5. DataStore Preferences (`nescoffee_settings` — **66 keys**)
+## 5. DataStore Preferences (`nescoffee_settings` — **68 keys**)
 
+- Tambahan `v2.0.7` (2 keys tanpa migrasi Room): `card_glass_blur_intensity` (fallback migrasi → `glass_blur_intensity`), `sidebar_card_blur_intensity` (fallback migrasi → `sidebar_glass_blur_intensity`) via `GlassBlurMigrationPolicy.resolve(...)`.
 - Tambahan `v2.0.6` (8 keys JSON/state tanpa migrasi Room v5): `custom_gradient_templates_json`, `active_custom_gradient_id`, `qris_phrase_presets_json`, `qris_active_phrase_preset_id`, `qris_phrase_random_enabled`, `qris_custom_voice_tokens_json`, `qris_voice_script_meta_json`, `qris_voice_sequence_json`.
 - Tambahan `v2.0.5`: `custom_bg_opacity` (default `1f`), `payroll_rounding_mode` (default `"KE_ATAS"`), `payroll_rounding_step` (default `1000L`).
 - Termasuk `qris_custom_chimes_json` (default `"[]"`) untuk chime kustom lokal (`filesDir/custom_chimes/<id>.<ext>`, terdaftar di `res/xml/file_paths.xml`).
-- `BackupPayload` (`schemaVersion = 5`, `appVersion = BuildConfig.VERSION_NAME`) mencakup 22 tabel database + 8 field konfigurasi `v2.0.6` (restore kompatibel mundur `v1`–`v4`). **Tidak pernah menyertakan** Gemini API key (`nescoffee_secure_keys.xml`) maupun file audio biner lokal.
+- `BackupPayload` (`schemaVersion = 6`, `appVersion = BuildConfig.VERSION_NAME`) mencakup 22 tabel database + 8 field konfigurasi `v2.0.6` + 2 field blur opsional `v2.0.7` (`cardGlassBlurIntensity`, `sidebarCardBlurIntensity`; restore kompatibel mundur `v1`–`v5`). **Tidak pernah menyertakan** Gemini API key (`nescoffee_secure_keys.xml`) maupun file audio biner lokal.
 
 ## 6. Navigasi Hybrid & Prioritas Back
 
@@ -112,9 +113,22 @@ Perubahan skema sebelumnya pada `MIGRATION_1_2`:
 - Rute detail (`AppRoute`): `Stok`, `Kas`, `Pengeluaran`, `Promo`, `Karyawan`, `EmployeeDetail(employeeId)`, `MenuResep`, `RingkasanMingguan`, `LaporanBulanan`, `TutupKasir`, `Pengaturan`, `SettingsSub(SettingsSubRoute)`.
 - Sub-halaman `SettingsSubRoute` (9): `TOKO`, `TAMPILAN`, `PEMBAYARAN_QRIS`, `SUARA_QRIS`, `BACKUP`, `PENGINGAT`, `FITUR`, `DATA`, `TENTANG`.
 - Prioritas Back (`SidebarBackPriority`): `DISMISS_OVERLAY → CLOSE_SIDEBAR → POP_ROUTE → GO_TO_KASIR_TAB → EXIT`.
-- Dialog **"Yang Baru di v2.0.6"** (`AppChangelog.ENTRIES.first()`, `versionCode = 7`, 7 entri changelog) tampil otomatis 1× saat upgrade.
+- Dialog **"Yang Baru di v2.0.7"** (`AppChangelog.ENTRIES.first()`, `versionCode = 8`, 8 entri changelog) tampil otomatis 1× saat upgrade.
 
-## 7. Patch `v2.0.6`, `v2.0.5`, Hotfix `v2.0.4` & Fitur Utama `v2.0.3` (Plus Fitur `v2.0.2` Dipertahankan)
+## 7. Hotfix `v2.0.7`, Patch `v2.0.6`, `v2.0.5`, Hotfix `v2.0.4` & Fitur Utama `v2.0.3` (Plus Fitur `v2.0.2` Dipertahankan)
+
+### Hotfix `v2.0.7` — 4 Slider Blur Independen, Blur Sidebar Realtime, Transisi Gradasi Oklab & Fix Total Blur Foto Latar
+- **Akar masalah yang ditemukan saat audit kode aktual**:
+  1. **`Blur Foto Latar` mati di `0%–4%` & datar identik di `5%–100%` (Android 13)**: `ui/theme/LiquidGlassModifiers.kt` masih menyimpan logika lama `v2.0.5` (`settings.customBgBlur > 0.05f && settings.customBgBlurredPath.isNotBlank() -> settings.customBgBlurredPath`) dan `Image(...)` **sama sekali tidak memasang GPU `RenderEffect`** (hanya `.graphicsLayer { alpha = bgOpacity }`). Akibatnya, `0%–4%` memuat `custom_bg.jpg` tajam, sedangkan `5%–100%` memuat satu file statis `custom_bg_blur_*.jpg` yang tidak berubah saat slider digeser.
+  2. **`Blur Backdrop Sidebar` melompat**: `ui/components/HybridSidebarAndChrome.kt` memutus blur lewat `!isDragging` & `!motionPaused` dengan radius diskrit tetap, dan `Theme.kt` memblokir `sidebarRenderEffectAllowed` pada mode `HEMAT`.
+  3. **Transisi gradasi melompat**: `LiquidGlassModifiers.kt` belum memakai interpolasi perseptual Oklab/`Animatable` dan bercabang `if (settings.gradientDualEnabled)` di `drawWithCache`.
+- **Perbaikan yang diterapkan**:
+  - **4 Kontrol Blur Independen (`SettingsModels.kt`, `SettingsRepository.kt`, `Theme.kt`, `LiquidGlassModifiers.kt`, `SettingsScreens.kt`)**: memisahkan `GlassSurfaceRole` (`PILL`, `CARD`, `SIDEBAR_CARD`) dengan 4 slider `0%–100%` (`Blur Pill`, `Blur Kartu Utama`, `Blur Backdrop Sidebar`, `Blur Kartu Sidebar`) + tombol `Reset Kaca & Blur` + pratinjau pill & kartu terpisah.
+  - **Blur Backdrop Sidebar Realtime (`HybridSidebarAndChrome.kt`, `Theme.kt`)**: radius kontinu `0.6..30.0 dp` diskalakan tiap frame mengikuti `drawerProgress` (`0f..1f`), tanpa bypass `!isDragging`/`!motionPaused`, kuantisasi `0.5 px` + 1 objek `RenderEffect` cache (dilepas `null` saat tertutup), `Shader.TileMode.CLAMP` + `clip = true`, dan tetap aktif pada `MotionLevel.HEMAT` (API 31+).
+  - **Transisi Gradasi Oklab (~600 ms) (`OklabColorInterpolator.kt`, `LiquidGlassModifiers.kt`)**: interpolator Björn Ottosson Oklab murni Kotlin di 1 kanvas persisten (`0 ms` hanya untuk `MotionLevel.MATI` atau drag slider interaktif; tetap menganimasikan `~600 ms` pada `MotionLevel.HEMAT`).
+  - **Fix Total `Blur Foto Latar` (`CustomBackgroundStorage.kt`, `LiquidGlassModifiers.kt`, `SettingsScreens.kt`)**: 1 composable bersama `CustomBackgroundLayer` dipakai di background global & pratinjau langsung `TampilanSettingsScreen`. Di API 31+, selalu memuat `custom_bg.jpg` (`ARGB_8888`) dengan GPU `RenderEffect` kontinu (`0.5..36.0 dp`, resolusi `0.5 px`, overscan scale anti-tepi, tanpa blokir `EffectLevel`/`MotionLevel`/drag); di API 24–30 memakai cache CPU `fastStackBlur` (`1..28`). Dilengkapi 1 baris diagnostik live (`GPU • X.X dp (Y.Y px) • custom_bg.jpg` / `CPU pre-blur • r=N • <file>`).
+  - **UI polish**: `contentPadding = PaddingValues(0.dp)` pada tombol melingkar `SwapHoriz` di `CustomGradientTemplateDialog.kt`.
+  - **Backup `schemaVersion = 6` & Changelog `2.0.7` (`versionCode = 8`)**: round-trip `cardGlassBlurIntensity` & `sidebarCardBlurIntensity` + kompatibilitas mundur `v1`–`v5`.
 
 ### Patch `v2.0.6` — Blur Latar Realtime, Gradasi Kustom, Teks Kustom QRIS, Naskah AI, Puzzle Urutan, Auto-Match & Firebase
 - **Blur Foto Latar Realtime & Transisi Gradasi Halus (`CustomBackgroundStorage.kt`, `LiquidGlassModifiers.kt`)**: pemetaan kontinu tanpa dead-zone (`0f → 0dp`, `0.001f..1f → 0.6f..28f`), GPU `RenderEffect` realtime di API 31+ pada layer latar terpisah (API 24–30 memakai cache ber-revisi `custom_bg_blur_<timestamp>.jpg`), serta animasi warna/opasitas gradasi via `AppMotionEngine.EffectsEasing` di draw phase.
@@ -169,6 +183,6 @@ Perubahan skema sebelumnya pada `MIGRATION_1_2`:
 
 ## 8. Deviasi & Catatan Terbuka (Jujur)
 
-- **Signing Release**: Karena `keystore.properties` dan keystore produksi (`*.jks`) belum tersedia di workspace, APK rilis `v2.0.6` ditandatangani memakai fallback `debugConfig` (`debug.keystore`, `SHA-1: cefd263b27c9646223505a49842e398bcc216392`). Ganti dengan keystore rilis sebelum upload ke Play Store (dan daftarkan SHA-1 keystore produksi di Firebase).
+- **Signing Release**: Karena `keystore.properties` dan keystore produksi (`*.jks`) belum tersedia di workspace, APK rilis `v2.0.7` ditandatangani memakai fallback `debugConfig` (`debug.keystore`, `SHA-1: cefd263b27c9646223505a49842e398bcc216392`). Ganti dengan keystore rilis sebelum upload ke Play Store (dan daftarkan SHA-1 keystore produksi di Firebase).
 - **Firebase Cloud Backup**: Sudah diprovisikan dan aktif di `gen-lang-client-0436417891` (`ai-studio-android-nescoffe-c8752eb6-1310-4b5c-9149-cf424a3b6af2`) dengan `firestore.rules` sudah di-deploy. `node` tidak tersedia pada `PATH` di container sehingga `firestore.test.js` belum dijalankan terhadap emulator lokal.
 - **Pengecualian Backup & Auto-Backup (Lokal-only)**: `nescoffee_secure_keys.xml` (Gemini API key pribadi) dikecualikan di `res/xml/backup_rules.xml`, `res/xml/data_extraction_rules.xml`, serta `BackupPayload`. File audio biner lokal (`filesDir/custom_chimes/` dan `filesDir/voice_packs/`) juga sengaja tidak diunggah ke Cloud Backup.

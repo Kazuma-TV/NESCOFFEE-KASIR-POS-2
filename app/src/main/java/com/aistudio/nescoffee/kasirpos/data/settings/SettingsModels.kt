@@ -69,7 +69,9 @@ data class AppSettings(
     val darkScheduleStartHour: Int = 18,
     val darkScheduleEndHour: Int = 6,
     val glassBlurIntensity: Float = 0.65f,
+    val cardGlassBlurIntensity: Float = 0.65f,
     val sidebarGlassBlurIntensity: Float = 0.65f,
+    val sidebarCardBlurIntensity: Float = 0.65f,
     val rimLightEnabled: Boolean = true,
     val gradientTemplate: BackgroundGradientTemplate = BackgroundGradientTemplate.CRIMSON,
     val gradientIntensity: Float = 0.72f,
@@ -174,5 +176,38 @@ object CustomGradientTemplateStore {
         }
         if (duplicate) return "Nama template \"$clean\" sudah ada."
         return null
+    }
+}
+
+/**
+ * Resolusi migrasi aman 4 slider blur independen (DataStore 66 -> 68 key):
+ * - card_glass_blur_intensity fallback ke glass_blur_intensity saat belum tersimpan.
+ * - sidebar_card_blur_intensity fallback ke sidebar_glass_blur_intensity saat belum tersimpan.
+ */
+object GlassBlurMigrationPolicy {
+    data class FourBlurValues(
+        val pillBlur: Float,
+        val cardBlur: Float,
+        val sidebarBackdropBlur: Float,
+        val sidebarCardBlur: Float
+    )
+
+    fun resolve(
+        rawPillBlur: Float?,
+        rawCardBlur: Float?,
+        rawSidebarBackdropBlur: Float?,
+        rawSidebarCardBlur: Float?,
+        defaultValue: Float = 0.65f
+    ): FourBlurValues {
+        val pill = (rawPillBlur ?: defaultValue).coerceIn(0f, 1f)
+        val card = (rawCardBlur ?: pill).coerceIn(0f, 1f)
+        val sidebarBackdrop = (rawSidebarBackdropBlur ?: defaultValue).coerceIn(0f, 1f)
+        val sidebarCard = (rawSidebarCardBlur ?: sidebarBackdrop).coerceIn(0f, 1f)
+        return FourBlurValues(
+            pillBlur = pill,
+            cardBlur = card,
+            sidebarBackdropBlur = sidebarBackdrop,
+            sidebarCardBlur = sidebarCard
+        )
     }
 }

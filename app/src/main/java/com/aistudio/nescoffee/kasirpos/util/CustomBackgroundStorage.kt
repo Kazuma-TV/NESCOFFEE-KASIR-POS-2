@@ -25,23 +25,31 @@ object CustomBackgroundStorage {
     private const val BG_BLUR_PREFIX = "custom_bg_blur"
 
     /**
-     * Pemetaan kontinu tanpa dead-zone:
-     * 0f -> 0dp (tajam), 0.001f..1f -> 0.6dp..28dp.
+     * Pemetaan kontinu tanpa dead-zone untuk GPU RenderEffect (API 31+):
+     * <= 0.0001f -> 0dp (tanpa blur), > 0.0001f -> 0.5dp..36.0dp tegas.
      */
     fun computeBackgroundBlurRadiusDp(slider: Float): Float {
         val clamped = slider.coerceIn(0f, 1f)
-        if (clamped <= 0f) return 0f
-        return (0.6f + clamped * 27.4f).coerceAtMost(28f)
+        if (clamped <= 0.0001f) return 0f
+        return (0.5f + clamped * 35.5f).coerceAtMost(36f)
+    }
+
+    /**
+     * Kuantisasi radius blur ke resolusi 0.5 px untuk cache RenderEffect tanpa alokasi berlebih.
+     */
+    fun computeBackgroundBlurQuantizedKey(radiusPx: Float): Int {
+        if (radiusPx <= 0.25f) return 0
+        return (radiusPx * 2f).roundToInt().coerceAtLeast(1)
     }
 
     /**
      * Radius integer untuk pure-Kotlin stack blur fallback (API 24–30):
-     * 0f -> 0 (tanpa blur), 0.001f..1f -> 1..28.
+     * <= 0.0001f -> 0 (tanpa blur), > 0.0001f -> 1..28 tanpa dead-zone 0%–4%.
      */
     fun computeStackBlurRadius(slider: Float): Int {
         val clamped = slider.coerceIn(0f, 1f)
-        if (clamped <= 0f) return 0
-        return (1 + (clamped * 27f).roundToInt()).coerceIn(1, 28)
+        if (clamped <= 0.0001f) return 0
+        return (clamped * 28f).roundToInt().coerceIn(1, 28)
     }
 
     private fun dir(context: Context): File = File(context.filesDir, BG_DIR).apply { mkdirs() }

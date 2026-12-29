@@ -46,7 +46,9 @@ import com.aistudio.nescoffee.kasirpos.data.settings.AppSettings
 import com.aistudio.nescoffee.kasirpos.data.settings.BackgroundGradientTemplate
 import com.aistudio.nescoffee.kasirpos.data.settings.CustomGradientTemplate
 import com.aistudio.nescoffee.kasirpos.data.settings.CustomGradientTemplateStore
+import androidx.compose.ui.graphics.Color
 import com.aistudio.nescoffee.kasirpos.data.settings.EffectLevel
+import com.aistudio.nescoffee.kasirpos.data.settings.GlassBlurMigrationPolicy
 import com.aistudio.nescoffee.kasirpos.data.settings.MotionLevel
 import com.aistudio.nescoffee.kasirpos.data.settings.QrisTtsPersona
 import com.aistudio.nescoffee.kasirpos.data.settings.ThemeMode
@@ -79,6 +81,7 @@ import com.aistudio.nescoffee.kasirpos.ui.navigation.MainTab
 import com.aistudio.nescoffee.kasirpos.ui.navigation.SidebarBackPriority
 import com.aistudio.nescoffee.kasirpos.ui.theme.BrandColors
 import com.aistudio.nescoffee.kasirpos.ui.theme.LiquidGlassThemePolicy
+import com.aistudio.nescoffee.kasirpos.ui.theme.OklabColorInterpolator
 import com.aistudio.nescoffee.kasirpos.ui.theme.parseHexColor
 import com.aistudio.nescoffee.kasirpos.util.CustomBackgroundStorage
 import com.aistudio.nescoffee.kasirpos.util.PayrollSlipExporter
@@ -374,16 +377,22 @@ class NescaffeeCoreUnitTest {
         )
         assertEquals(3, issues.size)
 
-        val original = BackupPayload(storeName = "Nescaffee v2.0.6")
-        assertEquals(5, original.schemaVersion)
+        val original = BackupPayload(
+            storeName = "Nescaffee v2.0.7",
+            cardGlassBlurIntensity = 0.42f,
+            sidebarCardBlurIntensity = 0.77f
+        )
+        assertEquals(6, original.schemaVersion)
         val json = BackupSerializer.toJson(original)
         assertFalse(json.contains("geminiApiKey", ignoreCase = true))
         assertFalse(json.contains("apiKey", ignoreCase = true))
         val roundTrip = BackupSerializer.fromZipOrJsonBytes(BackupSerializer.toZipBytes(original))
-        assertEquals("Nescaffee v2.0.6", roundTrip.storeName)
-        assertEquals(5, roundTrip.schemaVersion)
+        assertEquals("Nescaffee v2.0.7", roundTrip.storeName)
+        assertEquals(6, roundTrip.schemaVersion)
+        assertEquals(0.42f, roundTrip.cardGlassBlurIntensity ?: -1f, 0.001f)
+        assertEquals(0.77f, roundTrip.sidebarCardBlurIntensity ?: -1f, 0.001f)
 
-        // Kompatibilitas mundur restore JSON v2.0.0, v2.0.2, v2.0.3 & v2.0.5 tanpa field baru v5
+        // Kompatibilitas mundur restore JSON v2.0.0, v2.0.2, v2.0.3, v2.0.5 & v2.0.6 tanpa field baru v6
         val legacyJson = """{"schemaVersion":1,"appVersion":"2.0.0","storeName":"Kedai Lama"}"""
         val legacyParsed = BackupSerializer.fromJson(legacyJson)
         assertEquals("Kedai Lama", legacyParsed.storeName)
@@ -414,16 +423,22 @@ class NescaffeeCoreUnitTest {
         assertEquals("{}", v4Parsed.qrisVoiceScriptMetaJson)
         assertEquals("[]", v4Parsed.qrisVoiceSequenceJson)
 
-        assertEquals(7, AppChangelog.ENTRIES.size)
-        assertEquals("2.0.6", AppChangelog.ENTRIES.first().versionName)
-        assertEquals(7, AppChangelog.ENTRIES.first().versionCode)
-        assertEquals("2.0.5", AppChangelog.ENTRIES[1].versionName)
-        assertEquals(6, AppChangelog.ENTRIES[1].versionCode)
-        assertEquals("Kelola Grup Promo, Payroll Lengkap & Slip Gaji", AppChangelog.ENTRIES[1].dateLabel)
-        assertEquals("2.0.4", AppChangelog.ENTRIES[2].versionName)
-        assertEquals(5, AppChangelog.ENTRIES[2].versionCode)
-        assertEquals("2.0.3", AppChangelog.ENTRIES[3].versionName)
-        assertEquals(4, AppChangelog.ENTRIES[3].versionCode)
+        val v5Json = """{"schemaVersion":5,"appVersion":"2.0.6","storeName":"Kedai v5"}"""
+        val v5Parsed = BackupSerializer.fromJson(v5Json)
+        assertEquals(5, v5Parsed.schemaVersion)
+        assertNull(v5Parsed.cardGlassBlurIntensity)
+        assertNull(v5Parsed.sidebarCardBlurIntensity)
+
+        assertEquals(8, AppChangelog.ENTRIES.size)
+        assertEquals("2.0.7", AppChangelog.ENTRIES.first().versionName)
+        assertEquals(8, AppChangelog.ENTRIES.first().versionCode)
+        assertEquals("2.0.6", AppChangelog.ENTRIES[1].versionName)
+        assertEquals(7, AppChangelog.ENTRIES[1].versionCode)
+        assertEquals("2.0.5", AppChangelog.ENTRIES[2].versionName)
+        assertEquals(6, AppChangelog.ENTRIES[2].versionCode)
+        assertEquals("Kelola Grup Promo, Payroll Lengkap & Slip Gaji", AppChangelog.ENTRIES[2].dateLabel)
+        assertEquals("2.0.4", AppChangelog.ENTRIES[3].versionName)
+        assertEquals(5, AppChangelog.ENTRIES[3].versionCode)
     }
 
     @Test
@@ -883,11 +898,20 @@ class NescaffeeCoreUnitTest {
         val tiny = CustomBackgroundStorage.computeBackgroundBlurRadiusDp(0.01f)
         val mid = CustomBackgroundStorage.computeBackgroundBlurRadiusDp(0.5f)
         val max = CustomBackgroundStorage.computeBackgroundBlurRadiusDp(1f)
-        assertTrue(tiny > 0.6f)
+        assertTrue(tiny >= 0.5f)
         assertTrue(mid > tiny)
         assertTrue(max > mid)
-        assertEquals(28f, max, 0.001f)
-        assertEquals(28f, CustomBackgroundStorage.computeBackgroundBlurRadiusDp(1.5f), 0.001f)
+        assertEquals(36f, max, 0.001f)
+        assertEquals(36f, CustomBackgroundStorage.computeBackgroundBlurRadiusDp(1.5f), 0.001f)
+
+        // Kuantisasi 0.5 px (pada density 2.75x) menghasilkan key unik di setiap titik slider 5%..100%
+        val sampleKeys = listOf(0.05f, 0.10f, 0.25f, 0.50f, 0.75f, 1.00f).map { pct ->
+            val px = CustomBackgroundStorage.computeBackgroundBlurRadiusDp(pct) * 2.75f
+            CustomBackgroundStorage.computeBackgroundBlurQuantizedKey(px)
+        }
+        assertEquals(6, sampleKeys.toSet().size)
+        assertEquals(sampleKeys.sorted(), sampleKeys)
+        assertEquals(0, CustomBackgroundStorage.computeBackgroundBlurQuantizedKey(0f))
 
         assertEquals(0, CustomBackgroundStorage.computeStackBlurRadius(0f))
         assertTrue(CustomBackgroundStorage.computeStackBlurRadius(0.01f) in 1..2)
@@ -1064,5 +1088,82 @@ class NescaffeeCoreUnitTest {
         assertEquals(BulkMatchStatus.MATCHED, resolved[2].status)
         assertEquals(BulkMatchStatus.UNMATCHED, resolved[3].status)
         assertEquals(BulkMatchStatus.REJECTED, resolved[4].status)
+    }
+
+    @Test
+    fun glassBlurMigrationPolicy_fallbackClampAndIndependence() {
+        val migrated = GlassBlurMigrationPolicy.resolve(
+            rawPillBlur = 0.35f,
+            rawCardBlur = null,
+            rawSidebarBackdropBlur = 0.80f,
+            rawSidebarCardBlur = null
+        )
+        assertEquals(0.35f, migrated.pillBlur, 0.001f)
+        assertEquals(0.35f, migrated.cardBlur, 0.001f)
+        assertEquals(0.80f, migrated.sidebarBackdropBlur, 0.001f)
+        assertEquals(0.80f, migrated.sidebarCardBlur, 0.001f)
+
+        val independent = GlassBlurMigrationPolicy.resolve(
+            rawPillBlur = -0.2f,
+            rawCardBlur = 0.25f,
+            rawSidebarBackdropBlur = 1.4f,
+            rawSidebarCardBlur = 0.10f
+        )
+        assertEquals(0f, independent.pillBlur, 0.001f)
+        assertEquals(0.25f, independent.cardBlur, 0.001f)
+        assertEquals(1f, independent.sidebarBackdropBlur, 0.001f)
+        assertEquals(0.10f, independent.sidebarCardBlur, 0.001f)
+    }
+
+    @Test
+    fun sidebarRealtimeBlurPolicy_scalesContinuouslyAndAllowsHematOnApi31Plus() {
+        assertEquals(0f, LiquidGlassThemePolicy.resolveSidebarBlurDp(0f), 0.001f)
+        val tinyDp = LiquidGlassThemePolicy.resolveSidebarBlurDp(0.01f)
+        val midDp = LiquidGlassThemePolicy.resolveSidebarBlurDp(0.5f)
+        val maxDp = LiquidGlassThemePolicy.resolveSidebarBlurDp(1f)
+        assertTrue(tinyDp >= 0.6f)
+        assertTrue(midDp > tinyDp)
+        assertEquals(30f, maxDp, 0.001f)
+
+        assertEquals(0f, LiquidGlassThemePolicy.resolveActiveSidebarBlurPx(40f, 0f), 0.001f)
+        assertEquals(20f, LiquidGlassThemePolicy.resolveActiveSidebarBlurPx(40f, 0.5f), 0.001f)
+        assertEquals(40f, LiquidGlassThemePolicy.resolveActiveSidebarBlurPx(40f, 1f), 0.001f)
+
+        // MotionLevel.HEMAT tetap diizinkan pada API 31+ (Android 12/13+)
+        assertTrue(LiquidGlassThemePolicy.resolveSidebarBackdropBlurAllowed(33, 18f, MotionLevel.HEMAT, highContrast = false, isLowRamDevice = false))
+        assertTrue(LiquidGlassThemePolicy.resolveSidebarBackdropBlurAllowed(31, 18f, MotionLevel.PENUH, highContrast = false, isLowRamDevice = false))
+        assertFalse(LiquidGlassThemePolicy.resolveSidebarBackdropBlurAllowed(33, 18f, MotionLevel.MATI, highContrast = false, isLowRamDevice = false))
+        assertFalse(LiquidGlassThemePolicy.resolveSidebarBackdropBlurAllowed(30, 18f, MotionLevel.PENUH, highContrast = false, isLowRamDevice = false))
+        assertFalse(LiquidGlassThemePolicy.resolveSidebarBackdropBlurAllowed(33, 18f, MotionLevel.PENUH, highContrast = true, isLowRamDevice = false))
+        assertFalse(LiquidGlassThemePolicy.resolveSidebarBackdropBlurAllowed(33, 18f, MotionLevel.PENUH, highContrast = false, isLowRamDevice = true))
+    }
+
+    @Test
+    fun oklabColorInterpolator_endpointsValidChannelsAndPerceptualMidpoint() {
+        val start = parseHexColor("#C4161C")
+        val stop = parseHexColor("#1B4F72")
+        assertEquals(start, OklabColorInterpolator.lerp(start, stop, 0f))
+        assertEquals(stop, OklabColorInterpolator.lerp(start, stop, 1f))
+
+        val midOklab = OklabColorInterpolator.lerp(start, stop, 0.5f)
+        assertTrue(midOklab.red in 0f..1f && midOklab.green in 0f..1f && midOklab.blue in 0f..1f)
+
+        // Properti matematis Oklab: titik tengah tepat pada rata-rata (L, a, b) perseptual
+        // dan tidak jatuh gelap/kusam seperti interpolasi sRGB mentah.
+        val midSrgb = Color(
+            red = (start.red + stop.red) * 0.5f,
+            green = (start.green + stop.green) * 0.5f,
+            blue = (start.blue + stop.blue) * 0.5f
+        )
+        val okLabMid = OklabColorInterpolator.srgbToOklab(midOklab.red, midOklab.green, midOklab.blue)
+        val srgbLabMid = OklabColorInterpolator.srgbToOklab(midSrgb.red, midSrgb.green, midSrgb.blue)
+        val startLab = OklabColorInterpolator.srgbToOklab(start.red, start.green, start.blue)
+        val stopLab = OklabColorInterpolator.srgbToOklab(stop.red, stop.green, stop.blue)
+        assertEquals((startLab.l + stopLab.l) * 0.5f, okLabMid.l, 0.005f)
+        assertEquals((startLab.a + stopLab.a) * 0.5f, okLabMid.a, 0.005f)
+        assertEquals((startLab.b + stopLab.b) * 0.5f, okLabMid.b, 0.005f)
+        assertTrue("Expected Oklab midpoint (${okLabMid.l}) to stay brighter than naive sRGB (${srgbLabMid.l})", okLabMid.l >= srgbLabMid.l)
+        // Verifikasi juga bahwa titik tengah Oklab berbeda nyata dari sRGB mentah
+        assertTrue(kotlin.math.abs(okLabMid.l - srgbLabMid.l) > 0.01f || kotlin.math.abs(okLabMid.a - srgbLabMid.a) > 0.01f)
     }
 }

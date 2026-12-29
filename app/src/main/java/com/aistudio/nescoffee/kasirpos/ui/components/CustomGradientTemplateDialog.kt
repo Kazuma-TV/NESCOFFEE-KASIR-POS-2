@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -173,6 +174,7 @@ fun CustomGradientTemplateDialog(
                         rightHex = tmp
                     },
                     shape = CircleShape,
+                    contentPadding = PaddingValues(0.dp),
                     modifier = Modifier.size(48.dp)
                 ) {
                     Icon(Icons.Rounded.SwapHoriz, contentDescription = "Tukar warna kiri dan kanan", modifier = Modifier.size(18.dp))

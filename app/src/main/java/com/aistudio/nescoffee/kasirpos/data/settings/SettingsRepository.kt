@@ -33,7 +33,9 @@ class SettingsRepository(private val context: Context) {
         val DARK_SCHEDULE_START = intPreferencesKey("dark_schedule_start")
         val DARK_SCHEDULE_END = intPreferencesKey("dark_schedule_end")
         val GLASS_BLUR_INTENSITY = floatPreferencesKey("glass_blur_intensity")
+        val CARD_GLASS_BLUR_INTENSITY = floatPreferencesKey("card_glass_blur_intensity")
         val SIDEBAR_GLASS_BLUR_INTENSITY = floatPreferencesKey("sidebar_glass_blur_intensity")
+        val SIDEBAR_CARD_BLUR_INTENSITY = floatPreferencesKey("sidebar_card_blur_intensity")
         val RIM_LIGHT_ENABLED = booleanPreferencesKey("rim_light_enabled")
         val GRADIENT_TEMPLATE = stringPreferencesKey("gradient_template")
         val GRADIENT_INTENSITY = floatPreferencesKey("gradient_intensity")
@@ -112,7 +114,9 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.DARK_SCHEDULE_START] = next.darkScheduleStartHour.coerceIn(0, 23)
             prefs[Keys.DARK_SCHEDULE_END] = next.darkScheduleEndHour.coerceIn(0, 23)
             prefs[Keys.GLASS_BLUR_INTENSITY] = next.glassBlurIntensity.coerceIn(0f, 1f)
+            prefs[Keys.CARD_GLASS_BLUR_INTENSITY] = next.cardGlassBlurIntensity.coerceIn(0f, 1f)
             prefs[Keys.SIDEBAR_GLASS_BLUR_INTENSITY] = next.sidebarGlassBlurIntensity.coerceIn(0f, 1f)
+            prefs[Keys.SIDEBAR_CARD_BLUR_INTENSITY] = next.sidebarCardBlurIntensity.coerceIn(0f, 1f)
             prefs[Keys.RIM_LIGHT_ENABLED] = next.rimLightEnabled
             prefs[Keys.GRADIENT_TEMPLATE] = next.gradientTemplate.name
             prefs[Keys.GRADIENT_INTENSITY] = next.gradientIntensity.coerceIn(0f, 1f)
@@ -174,6 +178,13 @@ class SettingsRepository(private val context: Context) {
 
     private fun Preferences.toAppSettings(): AppSettings {
         val d = AppSettings()
+        val resolvedBlur = GlassBlurMigrationPolicy.resolve(
+            rawPillBlur = this[Keys.GLASS_BLUR_INTENSITY],
+            rawCardBlur = this[Keys.CARD_GLASS_BLUR_INTENSITY],
+            rawSidebarBackdropBlur = this[Keys.SIDEBAR_GLASS_BLUR_INTENSITY],
+            rawSidebarCardBlur = this[Keys.SIDEBAR_CARD_BLUR_INTENSITY],
+            defaultValue = d.glassBlurIntensity
+        )
         return AppSettings(
             storeName = this[Keys.STORE_NAME] ?: d.storeName,
             storeAddress = this[Keys.STORE_ADDRESS] ?: d.storeAddress,
@@ -183,8 +194,10 @@ class SettingsRepository(private val context: Context) {
             themeMode = parseEnum(this[Keys.THEME_MODE], d.themeMode),
             darkScheduleStartHour = this[Keys.DARK_SCHEDULE_START] ?: d.darkScheduleStartHour,
             darkScheduleEndHour = this[Keys.DARK_SCHEDULE_END] ?: d.darkScheduleEndHour,
-            glassBlurIntensity = (this[Keys.GLASS_BLUR_INTENSITY] ?: d.glassBlurIntensity).coerceIn(0f, 1f),
-            sidebarGlassBlurIntensity = (this[Keys.SIDEBAR_GLASS_BLUR_INTENSITY] ?: d.sidebarGlassBlurIntensity).coerceIn(0f, 1f),
+            glassBlurIntensity = resolvedBlur.pillBlur,
+            cardGlassBlurIntensity = resolvedBlur.cardBlur,
+            sidebarGlassBlurIntensity = resolvedBlur.sidebarBackdropBlur,
+            sidebarCardBlurIntensity = resolvedBlur.sidebarCardBlur,
             rimLightEnabled = this[Keys.RIM_LIGHT_ENABLED] ?: d.rimLightEnabled,
             gradientTemplate = parseEnum(this[Keys.GRADIENT_TEMPLATE], d.gradientTemplate),
             gradientIntensity = (this[Keys.GRADIENT_INTENSITY] ?: d.gradientIntensity).coerceIn(0f, 1f),

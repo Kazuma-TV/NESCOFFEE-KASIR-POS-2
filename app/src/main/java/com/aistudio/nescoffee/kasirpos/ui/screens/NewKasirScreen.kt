@@ -128,6 +128,7 @@ import com.aistudio.nescoffee.kasirpos.ui.motion.sharedContainerBounds
 import com.aistudio.nescoffee.kasirpos.ui.motion.tactilePressScale
 import com.aistudio.nescoffee.kasirpos.ui.theme.BrandColors
 import com.aistudio.nescoffee.kasirpos.ui.theme.LocalLiquidGlassTokens
+import com.aistudio.nescoffee.kasirpos.ui.theme.GlassSurfaceRole
 import com.aistudio.nescoffee.kasirpos.ui.theme.liquidGlassSurface
 import com.aistudio.nescoffee.kasirpos.ui.viewmodel.KasirViewModel
 import com.aistudio.nescoffee.kasirpos.util.Formatters
@@ -347,7 +348,7 @@ fun NewKasirScreen(
                             onChangeLayoutMode(next)
                         },
                         modifier = Modifier
-                            .liquidGlassSurface(cornerRadius = 999.dp)
+                            .liquidGlassSurface(cornerRadius = 999.dp, role = GlassSurfaceRole.PILL)
                             .testTag("btn_switch_kasir_layout")
                     ) {
                         Icon(
@@ -480,7 +481,7 @@ fun NewKasirScreen(
                             animatedVisibilityScope = this@AnimatedVisibility
                         )
                         .tactilePressScale(dockPressed, pressedScale = 0.97f)
-                        .liquidGlassSurface(cornerRadius = 999.dp, elevated = true, isActive = true)
+                        .liquidGlassSurface(cornerRadius = 999.dp, elevated = true, isActive = true, role = GlassSurfaceRole.PILL)
                         .rimCatchlightSweep(
                             progress = catchlightProgress.value,
                             cornerRadius = 999.dp,
