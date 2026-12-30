@@ -73,6 +73,7 @@ import android.provider.OpenableColumns
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.UploadFile
+import com.aistudio.nescoffee.kasirpos.BuildConfig
 import com.aistudio.nescoffee.kasirpos.audio.BulkMatchStatus
 import com.aistudio.nescoffee.kasirpos.audio.BulkVoiceCandidate
 import com.aistudio.nescoffee.kasirpos.audio.CustomChimeItem
@@ -1437,12 +1438,20 @@ fun BackupSettingsScreen(
     var snapshots by remember { mutableStateOf(LocalBackupManager.listSnapshots(context)) }
     var cloudStatus by remember {
         mutableStateOf(
-            CloudBackupStatus(
-                configured = FirebaseCloudBackupManager.isConfigured(context),
-                signedInEmail = FirebaseCloudBackupManager.currentUserEmail(context),
-                lastCloudBackupAt = 0L,
-                message = FirebaseCloudBackupManager.statusMessage(context)
-            )
+            run {
+                val report = FirebaseCloudBackupManager.inspectConfig(context)
+                CloudBackupStatus(
+                    configured = report.configured,
+                    signedInEmail = if (report.configured) FirebaseCloudBackupManager.currentUserEmail(context) else null,
+                    lastCloudBackupAt = 0L,
+                    message = FirebaseCloudBackupManager.statusMessage(context),
+                    missingFields = report.missingFields,
+                    playServicesAvailable = report.playServicesAvailable,
+                    initError = report.initError,
+                    projectId = report.projectId,
+                    databaseId = report.databaseId
+                )
+            }
         )
     }
 
@@ -1499,77 +1508,104 @@ fun BackupSettingsScreen(
                     color = BrandColors.SuccessSoft
                 )
             }
-            if (cloudStatus.configured) {
-                if (cloudStatus.signedInEmail == null) {
-                    CrimsonPillButton(
-                        text = "Masuk dengan Google",
+            Text(
+                text = buildString {
+                    append("v${BuildConfig.VERSION_NAME} • Google Play Services: ")
+                    append(if (cloudStatus.playServicesAvailable) "Tersedia" else "Tidak tersedia")
+                    if (cloudStatus.projectId.isNotBlank()) {
+                        append(" • Proyek: ${cloudStatus.projectId}")
+                    }
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = if (cloudStatus.playServicesAvailable) tokens.textSecondary else BrandColors.WarningSoft
+            )
+            if (cloudStatus.signedInEmail == null) {
+                if (!cloudStatus.configured && cloudStatus.missingFields.isNotEmpty()) {
+                    Text(
+                        text = "Detail diagnostik: ${cloudStatus.missingFields.joinToString(" • ")}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = BrandColors.Danger
+                    )
+                }
+                CrimsonPillButton(
+                    text = "Masuk dengan Google",
+                    onClick = {
+                        scope.launch {
+                            val res = FirebaseCloudBackupManager.signInWithGoogle(context)
+                            noticeIsError = res.isFailure
+                            notice = if (res.isSuccess) "Berhasil masuk: ${res.getOrNull()}" else "Gagal login: ${res.exceptionOrNull()?.message}"
+                            cloudStatus = FirebaseCloudBackupManager.inspectStatus(context)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().testTag("btn_google_sign_in")
+                )
+                if (!cloudStatus.configured || !cloudStatus.playServicesAvailable) {
+                    OutlinedButton(
                         onClick = {
                             scope.launch {
-                                val res = FirebaseCloudBackupManager.signInWithGoogle(context)
+                                cloudStatus = FirebaseCloudBackupManager.inspectStatus(context)
+                                noticeIsError = !cloudStatus.configured
+                                notice = cloudStatus.message
+                            }
+                        },
+                        shape = RoundedCornerShape(999.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("btn_recheck_firebase_status")
+                    ) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Periksa Ulang Konfigurasi Firebase")
+                    }
+                }
+            } else {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                val res = FirebaseCloudBackupManager.uploadBackup(context, repository, settingsRepo)
                                 noticeIsError = res.isFailure
-                                notice = if (res.isSuccess) "Berhasil masuk: ${res.getOrNull()}" else "Gagal login: ${res.exceptionOrNull()?.message}"
+                                notice = if (res.isSuccess) "Backup cloud berhasil diunggah." else "Gagal unggah: ${res.exceptionOrNull()?.message}"
                                 cloudStatus = FirebaseCloudBackupManager.inspectStatus(context)
                             }
                         },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                } else {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = {
-                                scope.launch {
-                                    val res = FirebaseCloudBackupManager.uploadBackup(context, repository, settingsRepo)
-                                    noticeIsError = res.isFailure
-                                    notice = if (res.isSuccess) "Backup cloud berhasil diunggah." else "Gagal unggah: ${res.exceptionOrNull()?.message}"
-                                    cloudStatus = FirebaseCloudBackupManager.inspectStatus(context)
-                                }
-                            },
-                            shape = RoundedCornerShape(999.dp),
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                        ) {
-                            Icon(Icons.Rounded.CloudUpload, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Backup")
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                scope.launch {
-                                    val res = FirebaseCloudBackupManager.restoreBackup(context, repository, settingsRepo)
-                                    noticeIsError = res.isFailure
-                                    notice = if (res.isSuccess) "Pulih dari cloud (${res.getOrDefault(0)} catatan)." else "Gagal pulihkan: ${res.exceptionOrNull()?.message}"
-                                }
-                            },
-                            shape = RoundedCornerShape(999.dp),
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                        ) {
-                            Icon(Icons.Rounded.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Pulihkan")
-                        }
+                        shape = RoundedCornerShape(999.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    ) {
+                        Icon(Icons.Rounded.CloudUpload, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Backup")
                     }
                     OutlinedButton(
                         onClick = {
                             scope.launch {
-                                FirebaseCloudBackupManager.signOut(context)
-                                cloudStatus = FirebaseCloudBackupManager.inspectStatus(context)
-                                noticeIsError = false
-                                notice = "Berhasil keluar dari akun Google."
+                                val res = FirebaseCloudBackupManager.restoreBackup(context, repository, settingsRepo)
+                                noticeIsError = res.isFailure
+                                notice = if (res.isSuccess) "Pulih dari cloud (${res.getOrDefault(0)} catatan)." else "Gagal pulihkan: ${res.exceptionOrNull()?.message}"
                             }
                         },
                         shape = RoundedCornerShape(999.dp),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) {
-                        Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Keluar Akun Google")
+                        Icon(Icons.Rounded.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Pulihkan")
                     }
                 }
-            } else {
-                Text(
-                    "Langkah aktivasi: buat proyek Firebase → aktifkan Google Sign-In & Firestore → simpan app/google-services.json → bangun ulang APK.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = tokens.textSecondary
-                )
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            FirebaseCloudBackupManager.signOut(context)
+                            cloudStatus = FirebaseCloudBackupManager.inspectStatus(context)
+                            noticeIsError = false
+                            notice = "Berhasil keluar dari akun Google."
+                        }
+                    },
+                    shape = RoundedCornerShape(999.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Keluar Akun Google")
+                }
             }
         }
 
@@ -1583,7 +1619,7 @@ fun BackupSettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = tokens.textSecondary
             )
-            Text("Mencakup seluruh 22 tabel database (menu, varian, resep, grup promo, buka/tutup kasir, transaksi split, stok, kas, gaji, voice pack) serta metadata v2.0.6 (template gradasi kustom, preset kalimat QRIS, token custom suara & puzzle urutan). API key Gemini dan file audio lokal dikecualikan demi keamanan & ukuran backup.", style = MaterialTheme.typography.labelSmall, color = tokens.textSecondary)
+            Text("Mencakup seluruh 22 tabel database (menu, varian, resep, grup promo, buka/tutup kasir, transaksi split, stok, kas, gaji, voice pack) serta metadata v2.0.8 (template gradasi kustom, preset kalimat QRIS, token custom suara, puzzle urutan & 4 kontrol blur). API key Gemini dan file audio lokal dikecualikan demi keamanan & ukuran backup.", style = MaterialTheme.typography.labelSmall, color = tokens.textSecondary)
         }
 
         CrimsonPillButton(

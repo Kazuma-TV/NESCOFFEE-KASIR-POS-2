@@ -21,6 +21,7 @@ import com.aistudio.nescoffee.kasirpos.data.backup.AppChangelog
 import com.aistudio.nescoffee.kasirpos.data.backup.BackupPayload
 import com.aistudio.nescoffee.kasirpos.data.backup.BackupSerializer
 import com.aistudio.nescoffee.kasirpos.data.backup.DataIntegrityChecker
+import com.aistudio.nescoffee.kasirpos.data.backup.FirebaseConfigPolicy
 import com.aistudio.nescoffee.kasirpos.data.db.entity.CashLedgerEntity
 import com.aistudio.nescoffee.kasirpos.data.db.entity.CashLedgerType
 import com.aistudio.nescoffee.kasirpos.data.db.entity.DailyCloseEntity
@@ -429,16 +430,18 @@ class NescaffeeCoreUnitTest {
         assertNull(v5Parsed.cardGlassBlurIntensity)
         assertNull(v5Parsed.sidebarCardBlurIntensity)
 
-        assertEquals(8, AppChangelog.ENTRIES.size)
-        assertEquals("2.0.7", AppChangelog.ENTRIES.first().versionName)
-        assertEquals(8, AppChangelog.ENTRIES.first().versionCode)
-        assertEquals("2.0.6", AppChangelog.ENTRIES[1].versionName)
-        assertEquals(7, AppChangelog.ENTRIES[1].versionCode)
-        assertEquals("2.0.5", AppChangelog.ENTRIES[2].versionName)
-        assertEquals(6, AppChangelog.ENTRIES[2].versionCode)
-        assertEquals("Kelola Grup Promo, Payroll Lengkap & Slip Gaji", AppChangelog.ENTRIES[2].dateLabel)
-        assertEquals("2.0.4", AppChangelog.ENTRIES[3].versionName)
-        assertEquals(5, AppChangelog.ENTRIES[3].versionCode)
+        assertEquals(9, AppChangelog.ENTRIES.size)
+        assertEquals("2.0.8", AppChangelog.ENTRIES.first().versionName)
+        assertEquals(9, AppChangelog.ENTRIES.first().versionCode)
+        assertEquals("2.0.7", AppChangelog.ENTRIES[1].versionName)
+        assertEquals(8, AppChangelog.ENTRIES[1].versionCode)
+        assertEquals("2.0.6", AppChangelog.ENTRIES[2].versionName)
+        assertEquals(7, AppChangelog.ENTRIES[2].versionCode)
+        assertEquals("2.0.5", AppChangelog.ENTRIES[3].versionName)
+        assertEquals(6, AppChangelog.ENTRIES[3].versionCode)
+        assertEquals("Kelola Grup Promo, Payroll Lengkap & Slip Gaji", AppChangelog.ENTRIES[3].dateLabel)
+        assertEquals("2.0.4", AppChangelog.ENTRIES[4].versionName)
+        assertEquals(5, AppChangelog.ENTRIES[4].versionCode)
     }
 
     @Test
@@ -1165,5 +1168,83 @@ class NescaffeeCoreUnitTest {
         assertTrue("Expected Oklab midpoint (${okLabMid.l}) to stay brighter than naive sRGB (${srgbLabMid.l})", okLabMid.l >= srgbLabMid.l)
         // Verifikasi juga bahwa titik tengah Oklab berbeda nyata dari sRGB mentah
         assertTrue(kotlin.math.abs(okLabMid.l - srgbLabMid.l) > 0.01f || kotlin.math.abs(okLabMid.a - srgbLabMid.a) > 0.01f)
+    }
+
+    @Test
+    fun firebaseConfigPolicy_reportsExactMissingFieldsAndReadiness() {
+        val ready = FirebaseConfigPolicy.evaluate(
+            appId = "1:123456:android:abcdef",
+            webClientId = "123456-xyz.apps.googleusercontent.com",
+            projectId = "nescoffee-prod",
+            databaseId = "ai-studio-android-db",
+            playServicesAvailable = true,
+            initError = null
+        )
+        assertTrue(ready.configured)
+        assertTrue(ready.missingFields.isEmpty())
+        assertTrue(ready.webClientIdPresent)
+        assertTrue(ready.playServicesAvailable)
+        assertEquals("nescoffee-prod", ready.projectId)
+        assertEquals("ai-studio-android-db", ready.databaseId)
+        assertTrue(ready.diagnosticMessage.contains("Firebase siap"))
+
+        val missingWebClient = FirebaseConfigPolicy.evaluate(
+            appId = "1:123456:android:abcdef",
+            webClientId = "   ",
+            projectId = "nescoffee-prod",
+            databaseId = "ai-studio-android-db"
+        )
+        assertFalse(missingWebClient.configured)
+        assertFalse(missingWebClient.webClientIdPresent)
+        assertTrue(missingWebClient.missingFields.contains("default_web_client_id kosong"))
+        assertTrue(missingWebClient.diagnosticMessage.contains("default_web_client_id kosong"))
+
+        val placeholderAppId = FirebaseConfigPolicy.evaluate(
+            appId = "1:000:android:PLACEHOLDER_ID",
+            webClientId = "123456-xyz.apps.googleusercontent.com",
+            projectId = "nescoffee-prod",
+            databaseId = "ai-studio-android-db"
+        )
+        assertFalse(placeholderAppId.configured)
+        assertTrue(placeholderAppId.missingFields.contains("google_app_id masih placeholder"))
+
+        val emptyAppId = FirebaseConfigPolicy.evaluate(
+            appId = "",
+            webClientId = "123456-xyz.apps.googleusercontent.com",
+            projectId = "nescoffee-prod",
+            databaseId = "ai-studio-android-db"
+        )
+        assertFalse(emptyAppId.configured)
+        assertTrue(emptyAppId.missingFields.contains("google_app_id kosong"))
+
+        val missingDbId = FirebaseConfigPolicy.evaluate(
+            appId = "1:123456:android:abcdef",
+            webClientId = "123456-xyz.apps.googleusercontent.com",
+            projectId = "nescoffee-prod",
+            databaseId = null
+        )
+        assertFalse(missingDbId.configured)
+        assertTrue(missingDbId.missingFields.contains("firestore_database_id kosong"))
+
+        val initFailed = FirebaseConfigPolicy.evaluate(
+            appId = "1:123456:android:abcdef",
+            webClientId = "123456-xyz.apps.googleusercontent.com",
+            projectId = "nescoffee-prod",
+            databaseId = "ai-studio-android-db",
+            initError = "No default app"
+        )
+        assertFalse(initFailed.configured)
+        assertTrue(initFailed.missingFields.any { it.contains("No default app") })
+
+        val noPlayServices = FirebaseConfigPolicy.evaluate(
+            appId = "1:123456:android:abcdef",
+            webClientId = "123456-xyz.apps.googleusercontent.com",
+            projectId = "nescoffee-prod",
+            databaseId = "ai-studio-android-db",
+            playServicesAvailable = false
+        )
+        assertTrue(noPlayServices.configured)
+        assertFalse(noPlayServices.playServicesAvailable)
+        assertTrue(noPlayServices.diagnosticMessage.contains("Google Play Services tidak tersedia"))
     }
 }

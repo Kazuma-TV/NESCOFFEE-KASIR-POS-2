@@ -467,6 +467,18 @@ data class ChangelogEntry(val versionName: String, val versionCode: Int, val dat
 object AppChangelog {
     val ENTRIES: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            versionName = "2.0.8",
+            versionCode = 9,
+            dateLabel = "Hotfix Login Google di APK Release R8",
+            notes = listOf(
+                "Perbaikan akar masalah hilangnya tombol Masuk dengan Google di APK Release R8 (-Pr8FastMode=true): default_web_client_id sebelumnya dihapus shrinkResources karena dipanggil lewat getIdentifier(...).",
+                "Menambahkan res/raw/keep.xml untuk melindungi seluruh string resource Firebase & Google Sign-In dari resource shrinking.",
+                "Mengganti lookup dinamis getIdentifier(...) di FirebaseCloudBackupManager ke referensi statis R.string.* dan FirebaseOptions.fromResource(...).",
+                "Melengkapi keep rules R8 untuk androidx.credentials, googleid, firebase auth/firestore, dan GMS auth di proguard-rules.pro.",
+                "Layar Pengaturan → Backup kini tidak lagi menyembunyikan tombol Masuk dengan Google secara diam-diam dan menampilkan diagnostik tepat (field yang hilang, versi aplikasi, dan status Google Play Services)."
+            )
+        ),
+        ChangelogEntry(
             versionName = "2.0.7",
             versionCode = 8,
             dateLabel = "4 Slider Blur Independen, Blur Sidebar Realtime & Transisi Oklab",

@@ -13,15 +13,19 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.NoCredentialException
+import com.aistudio.nescoffee.kasirpos.BuildConfig
 import com.aistudio.nescoffee.kasirpos.R
 import com.aistudio.nescoffee.kasirpos.data.repository.PosRepository
 import com.aistudio.nescoffee.kasirpos.data.settings.SettingsRepository
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.tasks.Task
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
@@ -64,11 +68,74 @@ data class CloudBackupMeta(
 )
 
 @Immutable
+data class FirebaseConfigReport(
+    val configured: Boolean,
+    val missingFields: List<String>,
+    val projectId: String,
+    val databaseId: String,
+    val webClientIdPresent: Boolean,
+    val playServicesAvailable: Boolean,
+    val initError: String?,
+    val diagnosticMessage: String
+)
+
+object FirebaseConfigPolicy {
+    fun evaluate(
+        appId: String?,
+        webClientId: String?,
+        projectId: String?,
+        databaseId: String?,
+        playServicesAvailable: Boolean = true,
+        initError: String? = null
+    ): FirebaseConfigReport {
+        val missing = mutableListOf<String>()
+        val cleanAppId = appId?.trim().orEmpty()
+        val cleanWebClientId = webClientId?.trim().orEmpty()
+        val cleanProjectId = projectId?.trim().orEmpty()
+        val cleanDatabaseId = databaseId?.trim().orEmpty()
+
+        when {
+            cleanAppId.isEmpty() -> missing.add("google_app_id kosong")
+            cleanAppId.contains("placeholder", ignoreCase = true) -> missing.add("google_app_id masih placeholder")
+        }
+        if (cleanWebClientId.isEmpty()) missing.add("default_web_client_id kosong")
+        if (cleanProjectId.isEmpty()) missing.add("project_id kosong")
+        if (cleanDatabaseId.isEmpty()) missing.add("firestore_database_id kosong")
+        if (!initError.isNullOrBlank()) missing.add("FirebaseApp gagal init: $initError")
+
+        val isReady = missing.isEmpty()
+        val msg = when {
+            isReady && !playServicesAvailable ->
+                "Konfigurasi Firebase lengkap, tetapi Google Play Services tidak tersedia di perangkat ini."
+            isReady ->
+                "Firebase siap. Masuk dengan akun Google untuk mencadangkan ke cloud."
+            else ->
+                "Konfigurasi Firebase belum lengkap: ${missing.joinToString(", ")}."
+        }
+        return FirebaseConfigReport(
+            configured = isReady,
+            missingFields = missing,
+            projectId = cleanProjectId,
+            databaseId = cleanDatabaseId,
+            webClientIdPresent = cleanWebClientId.isNotEmpty(),
+            playServicesAvailable = playServicesAvailable,
+            initError = initError,
+            diagnosticMessage = msg
+        )
+    }
+}
+
+@Immutable
 data class CloudBackupStatus(
     val configured: Boolean,
     val signedInEmail: String?,
     val lastCloudBackupAt: Long,
-    val message: String
+    val message: String,
+    val missingFields: List<String> = emptyList(),
+    val playServicesAvailable: Boolean = true,
+    val initError: String? = null,
+    val projectId: String = "",
+    val databaseId: String = ""
 )
 
 private tailrec fun Context?.findActivity(): Activity? = when (this) {
@@ -126,52 +193,108 @@ object FirebaseCloudBackupManager {
         return jsonString
     }
 
+    private fun safeString(context: Context, resId: Int): String =
+        runCatching { context.getString(resId) }.getOrDefault("")
+
+    private fun isPlayServicesAvailable(context: Context): Boolean = try {
+        GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context.applicationContext) ==
+            ConnectionResult.SUCCESS
+    } catch (e: Exception) {
+        Log.w(TAG_AUTH, "Gagal memeriksa Google Play Services: ${e.message}")
+        false
+    }
+
+    private fun ensureFirebaseInitialized(context: Context): Result<FirebaseApp> {
+        val appContext = context.applicationContext
+        return try {
+            val existing = FirebaseApp.getApps(appContext).firstOrNull()
+            if (existing != null) {
+                Result.success(existing)
+            } else {
+                val options = FirebaseOptions.fromResource(appContext)
+                    ?: FirebaseOptions.Builder()
+                        .setApplicationId(safeString(appContext, R.string.google_app_id))
+                        .setApiKey(safeString(appContext, R.string.google_api_key))
+                        .setProjectId(safeString(appContext, R.string.project_id))
+                        .setGcmSenderId(safeString(appContext, R.string.gcm_defaultSenderId))
+                        .setStorageBucket(safeString(appContext, R.string.google_storage_bucket))
+                        .build()
+                val app = FirebaseApp.initializeApp(appContext, options)
+                    ?: error("FirebaseApp.initializeApp mengembalikan null")
+                Result.success(app)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG_AUTH, "FirebaseApp gagal inisialisasi: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
     private fun firestoreInstance(context: Context): FirebaseFirestore {
         val appContext = context.applicationContext
-        if (FirebaseApp.getApps(appContext).isEmpty()) {
-            FirebaseApp.initializeApp(appContext)
+        val app = ensureFirebaseInitialized(appContext).getOrThrow()
+        val dbId = safeString(appContext, R.string.firestore_database_id)
+        if (dbId.isBlank()) {
+            throw IllegalStateException("firestore_database_id kosong di firebase_applet_config.xml.")
         }
-        val dbId = appContext.getString(R.string.firestore_database_id)
-        return FirebaseFirestore.getInstance(dbId)
+        return FirebaseFirestore.getInstance(app, dbId)
     }
 
     private fun requireUserId(): String =
         Firebase.auth.currentUser?.uid?.takeIf { it.isNotBlank() }
             ?: throw IllegalStateException("Silakan masuk dengan akun Google terlebih dahulu.")
 
-    private fun getGoogleServiceString(context: Context, name: String): String? {
-        val resId = context.resources.getIdentifier(name, "string", context.packageName)
-        if (resId == 0) return null
-        return runCatching { context.getString(resId) }.getOrNull()
+    fun inspectConfig(context: Context): FirebaseConfigReport {
+        val appContext = context.applicationContext
+        val options = runCatching { FirebaseOptions.fromResource(appContext) }.getOrNull()
+        // Referensi statis langsung agar AGP shrinkResources/R8 tidak pernah menghapus string Firebase.
+        val appId = options?.applicationId?.takeIf { it.isNotBlank() } ?: safeString(appContext, R.string.google_app_id)
+        val projectId = options?.projectId?.takeIf { it.isNotBlank() } ?: safeString(appContext, R.string.project_id)
+        val webClientId = safeString(appContext, R.string.default_web_client_id)
+        val dbId = safeString(appContext, R.string.firestore_database_id)
+        // Referensi eksplisit tambahan untuk mengunci resource pendamping Google Services.
+        val senderId = safeString(appContext, R.string.gcm_defaultSenderId)
+        val apiKey = safeString(appContext, R.string.google_api_key)
+        val bucket = safeString(appContext, R.string.google_storage_bucket)
+        if (senderId.isBlank() || apiKey.isBlank() || bucket.isBlank()) {
+            Log.w(TAG_AUTH, "Sebagian resource pendamping Firebase kosong (sender/apiKey/bucket).")
+        }
+
+        val playServicesOk = isPlayServicesAvailable(appContext)
+        val initError = if (appId.isNotBlank() && projectId.isNotBlank() && dbId.isNotBlank()) {
+            ensureFirebaseInitialized(appContext).exceptionOrNull()?.message
+        } else {
+            null
+        }
+        return FirebaseConfigPolicy.evaluate(
+            appId = appId,
+            webClientId = webClientId,
+            projectId = projectId,
+            databaseId = dbId,
+            playServicesAvailable = playServicesOk,
+            initError = initError
+        )
     }
 
-    fun isConfigured(context: Context): Boolean {
-        return try {
-            val appId = getGoogleServiceString(context, "google_app_id").orEmpty()
-            val webClientId = getGoogleServiceString(context, "default_web_client_id").orEmpty()
-            val dbId = context.getString(R.string.firestore_database_id)
-            appId.isNotBlank() &&
-                !appId.contains("placeholder", ignoreCase = true) &&
-                webClientId.isNotBlank() &&
-                dbId.isNotBlank()
-        } catch (e: Exception) {
-            Log.w(TAG_AUTH, "Konfigurasi Firebase belum lengkap: ${e.message}")
-            false
+    fun isConfigured(context: Context): Boolean = inspectConfig(context).configured
+
+    fun statusMessage(context: Context): String {
+        val report = inspectConfig(context)
+        if (!report.configured) return report.diagnosticMessage
+        val email = currentUserEmail(context)
+        return when {
+            email != null -> "Terhubung ke Cloud Backup ($email)."
+            !report.playServicesAvailable -> report.diagnosticMessage
+            else -> report.diagnosticMessage
         }
     }
 
-    fun statusMessage(context: Context): String = if (isConfigured(context)) {
-        val email = currentUserEmail(context)
-        if (email != null) "Terhubung ke Cloud Backup ($email)."
-        else "Firebase siap. Masuk dengan akun Google untuk mencadangkan ke cloud."
-    } else {
-        "Cloud Backup belum dikonfigurasi. Aplikasi tetap 100% aman memakai Backup Lokal ZIP."
-    }
-
     fun currentUserEmail(context: Context): String? {
-        if (!isConfigured(context)) return null
+        val appContext = context.applicationContext
+        if (FirebaseApp.getApps(appContext).isEmpty()) {
+            val init = ensureFirebaseInitialized(appContext)
+            if (init.isFailure) return null
+        }
         return try {
-            if (FirebaseApp.getApps(context.applicationContext).isEmpty()) return null
             Firebase.auth.currentUser?.email
         } catch (e: Exception) {
             Log.w(TAG_AUTH, "Gagal membaca sesi Google: ${e.message}")
@@ -180,23 +303,37 @@ object FirebaseCloudBackupManager {
     }
 
     suspend fun inspectStatus(context: Context): CloudBackupStatus = withContext(Dispatchers.IO) {
-        if (!isConfigured(context)) {
+        val appContext = context.applicationContext
+        val report = inspectConfig(appContext)
+        if (!report.configured) {
             return@withContext CloudBackupStatus(
                 configured = false,
                 signedInEmail = null,
                 lastCloudBackupAt = 0L,
-                message = statusMessage(context)
+                message = report.diagnosticMessage,
+                missingFields = report.missingFields,
+                playServicesAvailable = report.playServicesAvailable,
+                initError = report.initError,
+                projectId = report.projectId,
+                databaseId = report.databaseId
             )
         }
-        val appContext = context.applicationContext
         val user = try {
-            if (FirebaseApp.getApps(appContext).isEmpty()) {
-                FirebaseApp.initializeApp(appContext)
-            }
+            ensureFirebaseInitialized(appContext).getOrThrow()
             Firebase.auth.currentUser
         } catch (e: Exception) {
-            Log.w(TAG_AUTH, "Gagal menginisialisasi Firebase Auth: ${e.message}")
-            null
+            Log.w(TAG_AUTH, "Gagal menginisialisasi Firebase Auth: ${e.message}", e)
+            return@withContext CloudBackupStatus(
+                configured = false,
+                signedInEmail = null,
+                lastCloudBackupAt = 0L,
+                message = "FirebaseApp gagal init: ${e.message ?: "kesalahan tidak diketahui"}.",
+                missingFields = listOf("FirebaseApp gagal init: ${e.message ?: "error"}"),
+                playServicesAvailable = report.playServicesAvailable,
+                initError = e.message,
+                projectId = report.projectId,
+                databaseId = report.databaseId
+            )
         }
 
         val lastAt = if (user != null && user.uid.isNotBlank()) {
@@ -226,22 +363,36 @@ object FirebaseCloudBackupManager {
             message = if (user != null) {
                 "Masuk sebagai ${user.email ?: "Pengguna Google"}."
             } else {
-                "Firebase siap. Masuk dengan akun Google untuk mencadangkan ke cloud."
-            }
+                report.diagnosticMessage
+            },
+            missingFields = report.missingFields,
+            playServicesAvailable = report.playServicesAvailable,
+            initError = report.initError,
+            projectId = report.projectId,
+            databaseId = report.databaseId
         )
     }
 
     suspend fun signInWithGoogle(context: Context): Result<String> {
-        if (!isConfigured(context)) {
-            return Result.failure(IllegalStateException("Konfigurasi Firebase belum tersedia di APK ini."))
+        val report = inspectConfig(context)
+        if (!report.configured) {
+            return Result.failure(IllegalStateException(report.diagnosticMessage))
+        }
+        if (!report.playServicesAvailable) {
+            return Result.failure(
+                IllegalStateException("Google Play Services tidak tersedia atau perlu diperbarui di perangkat ini.")
+            )
         }
         val activity = context.findActivity()
             ?: return Result.failure(IllegalStateException("Aktivitas tidak tersedia untuk login Google."))
-        val webClientId = getGoogleServiceString(activity, "default_web_client_id")
-            ?: run {
-                Log.e(TAG_AUTH, "default_web_client_id tidak ditemukan")
-                return Result.failure(IllegalStateException("Konfigurasi Google Sign-In tidak ditemukan."))
-            }
+        val webClientId = safeString(activity, R.string.default_web_client_id).trim()
+        if (webClientId.isEmpty()) {
+            Log.e(TAG_AUTH, "default_web_client_id kosong pada Build v${BuildConfig.VERSION_NAME}")
+            return Result.failure(IllegalStateException("Konfigurasi gagal: default_web_client_id kosong."))
+        }
+        ensureFirebaseInitialized(activity).onFailure { err ->
+            return Result.failure(IllegalStateException("FirebaseApp gagal init: ${err.message ?: "error"}"))
+        }
 
         val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = webClientId).build()
         val request = GetCredentialRequest.Builder().addCredentialOption(signInOption).build()

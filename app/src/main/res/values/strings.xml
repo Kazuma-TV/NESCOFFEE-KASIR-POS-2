@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Nescaffee</string>
     <string name="app_display_name">Nescaffee Kasir</string>
-    <string name="app_version_label">v2.0.7</string>
+    <string name="app_version_label">v2.0.8</string>
     <string name="qris_listener_service_label">Pendengar Notifikasi QRIS Nescaffee</string>
     <string name="qris_keep_alive_channel_name">Layanan Suara QRIS</string>
     <string name="qris_keep_alive_channel_desc">Menjaga pendengar notifikasi QRIS tetap siap membacakan pembayaran masuk.</string>

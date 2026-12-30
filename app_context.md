@@ -1,6 +1,6 @@
-# Nescaffee Kasir POS — Konteks Aktual Codebase (`v2.0.7`)
+# Nescaffee Kasir POS — Konteks Aktual Codebase (`v2.0.8`)
 
-> Dokumen referensi tunggal yang diverifikasi langsung dari file workspace aktual pada `2026-12-29` (Build `v2.0.7` / `versionCode = 8`). Tidak ada nilai rahasia/password/API key yang dicantumkan.
+> Dokumen referensi tunggal yang diverifikasi langsung dari file workspace aktual pada `2026-12-29` (Build `v2.0.8` / `versionCode = 9`). Tidak ada nilai rahasia/password/API key yang dicantumkan.
 
 ## 1. Identitas Proyek & Versi Stack Aktual
 
@@ -8,7 +8,7 @@
 |---|---|
 | Nama Aplikasi | `Nescaffee Kasir` |
 | `applicationId` / `namespace` | `com.aistudio.nescoffee.kasirpos` (ejaan `nescoffee`) |
-| `versionName` / `versionCode` | `2.0.7` / `8` |
+| `versionName` / `versionCode` | `2.0.8` / `9` |
 | `minSdk` / `targetSdk` / `compileSdk` | `24` / `37` / `37` (minorApiLevel `0`) |
 | Gradle Wrapper | `9.3.1` |
 | AGP | `9.1.1` |
@@ -38,13 +38,14 @@
 | `keystore.properties` / `app/*.jks` | **Tidak ada** → Release APK memakai fallback `debugConfig` (`debug.keystore`) |
 | Build Flags | `-Pr8FastMode=true` (menambahkan `proguard-r8-fast.pro`), `-PskipR8=true` (nonaktif minify/shrink) |
 | Build Command Verified | `./gradlew :app:testDebugUnitTest --no-daemon` lalu `./gradlew :app:exportSignedReleaseApk -Pr8FastMode=true -x lintVitalRelease --no-daemon` |
-| Output Release APK | `app/build/outputs/apk/release/app-release 2.0.7.apk` (disalin ke `public/app-release 2.0.7.apk` & `public/app-release.apk`) |
-| Ukuran APK (semua 3 salinan) | `7,080,407` byte |
-| SHA-256 APK (semua 3 salinan) | `810ff0aa8f762391dfd249bcea85a34ed451f596fa4e4be739d5e2ec8bbd5819` |
-| `output-metadata.json` | `com.aistudio.nescoffee.kasirpos`, `versionName = "2.0.7"`, `versionCode = 8`, `minSdkVersionForDexing = 24` |
-| Penandatangan (`apksigner`) | `CN=Android Debug, O=Android, C=US` (`SHA-1: cefd263b27c9646223505a49842e398bcc216392`; `SHA-256: 66f6e3d06a3bafb22ecaa70b12ab86f204b604d04f4e19503fc7de2d8990cac8`) |
-| Unit Test JVM & Robolectric | **37 passed, 0 failed, 0 skipped** (`NescaffeeCoreUnitTest`: 34, `VoiceScriptJsonRobolectricTest`: 3) |
-| Audit `TODO` / `FIXME` / `HACK` / paket lama / auth terlarang / API key | **0 temuan** di `app/src/main/java` |
+| Output Release APK | `app/build/outputs/apk/release/app-release 2.0.8.apk` (disalin ke `public/app-release 2.0.8.apk` & `public/app-release.apk`) |
+| Ukuran APK (semua 3 salinan) | `7,708,777` byte |
+| SHA-256 APK (semua 3 salinan) | `0def36260c73694f0d36b9af9bccb0680b42d387db15f0ea3766e5b77993afec` |
+| `output-metadata.json` | `com.aistudio.nescoffee.kasirpos`, `versionName = "2.0.8"`, `versionCode = 9`, `minSdkVersionForDexing = 24` |
+| Penandatangan (`apksigner`) | `CN=Android Debug, O=Android, C=US` (`SHA-1: cefd263b27c9646223505a49842e398bcc216392` cocok dengan `google-services.json`; `SHA-256: 66f6e3d06a3bafb22ecaa70b12ab86f204b604d04f4e19503fc7de2d8990cac8`) |
+| Verifikasi `aapt2 dump resources` | 7/7 string Firebase **ADA** di APK R8 (`default_web_client_id`, `firestore_database_id`, `gcm_defaultSenderId`, `google_api_key`, `google_app_id`, `google_storage_bucket`, `project_id`) |
+| Unit Test JVM & Robolectric | **38 passed, 0 failed, 0 skipped** (`NescaffeeCoreUnitTest`: 35, `VoiceScriptJsonRobolectricTest`: 3) |
+| Audit `TODO` / `FIXME` / `HACK` / paket lama / auth terlarang / `getIdentifier` | **0 temuan** kode aktif di `app/src/main/java` (2 string catatan changelog di `BackupAndIntegrity.kt`) |
 
 ## 3. Peta Struktur Source (`73` file `.kt` di `app/src/main/java/com/aistudio/nescoffee/kasirpos/`)
 
@@ -113,9 +114,22 @@ Perubahan skema sebelumnya pada `MIGRATION_1_2`:
 - Rute detail (`AppRoute`): `Stok`, `Kas`, `Pengeluaran`, `Promo`, `Karyawan`, `EmployeeDetail(employeeId)`, `MenuResep`, `RingkasanMingguan`, `LaporanBulanan`, `TutupKasir`, `Pengaturan`, `SettingsSub(SettingsSubRoute)`.
 - Sub-halaman `SettingsSubRoute` (9): `TOKO`, `TAMPILAN`, `PEMBAYARAN_QRIS`, `SUARA_QRIS`, `BACKUP`, `PENGINGAT`, `FITUR`, `DATA`, `TENTANG`.
 - Prioritas Back (`SidebarBackPriority`): `DISMISS_OVERLAY → CLOSE_SIDEBAR → POP_ROUTE → GO_TO_KASIR_TAB → EXIT`.
-- Dialog **"Yang Baru di v2.0.7"** (`AppChangelog.ENTRIES.first()`, `versionCode = 8`, 8 entri changelog) tampil otomatis 1× saat upgrade.
+- Dialog **"Yang Baru di v2.0.8"** (`AppChangelog.ENTRIES.first()`, `versionCode = 9`, 9 entri changelog) tampil otomatis 1× saat upgrade.
 
-## 7. Hotfix `v2.0.7`, Patch `v2.0.6`, `v2.0.5`, Hotfix `v2.0.4` & Fitur Utama `v2.0.3` (Plus Fitur `v2.0.2` Dipertahankan)
+## 7. Hotfix `v2.0.8`, `v2.0.7`, Patch `v2.0.6`, `v2.0.5`, Hotfix `v2.0.4` & Fitur Utama `v2.0.3` (Plus Fitur `v2.0.2` Dipertahankan)
+
+### Hotfix `v2.0.8` — Fix Opsi Masuk Google Hilang di Release APK R8
+- **Akar masalah yang terbukti lewat `aapt2 dump resources`**:
+  - Di `app-release 2.0.7.apk`, `string/default_web_client_id` **dihapus oleh AGP `shrinkResources`** karena `FirebaseCloudBackupManager.kt` sebelumnya membaca string Firebase secara dinamis memakai `resources.getIdentifier(...)` tanpa `res/raw/keep.xml`.
+  - Akibatnya `isConfigured(context)` mengembalikan `false` dan `BackupSettingsScreen` (`QrisAndDataSettingsScreens.kt`) menyembunyikan tombol **"Masuk dengan Google"** secara diam-diam.
+  - Selain itu, `app/proguard-rules.pro` belum memiliki aturan `-keep` eksplisit untuk Credential Manager, Google ID, GMS Auth, Firebase Auth/Firestore, dan `CloudBackupMeta`.
+- **Perbaikan yang diterapkan**:
+  - **`app/src/main/res/raw/keep.xml`** *(baru)*: mengunci `@string/google_app_id`, `@string/default_web_client_id`, `@string/project_id`, `@string/gcm_defaultSenderId`, `@string/google_api_key`, `@string/google_storage_bucket`, dan `@string/firestore_database_id` agar kebal `shrinkResources`.
+  - **`FirebaseCloudBackupManager.kt`**: menghapus seluruh pemanggilan `getIdentifier(...)`, menggantinya dengan referensi statis `R.string.*` & `FirebaseOptions.fromResource(appContext)`, menambah `FirebaseConfigPolicy` + `FirebaseConfigReport` (murni & teruji unit test), `ensureFirebaseInitialized(context)`, pemeriksaan `GoogleApiAvailability`, dan pesan diagnostik Indonesia yang menyebutkan field kosong spesifik.
+  - **`app/proguard-rules.pro`**: menambah `-keep` lengkap untuk `androidx.credentials.**`, `com.google.android.libraries.identity.googleid.**`, `com.google.android.gms.auth.**`, `GoogleApiAvailability`, `ConnectionResult`, `FirebaseApp`, `FirebaseOptions`, `FirebaseOptions$Builder`, `com.google.firebase.auth.**`, `com.google.firebase.firestore.**`, `CloudBackupMeta`, dan `FirebaseCloudBackupManager`.
+  - **`QrisAndDataSettingsScreens.kt` (`BackupSettingsScreen`)**: tidak pernah menyembunyikan tombol **"Masuk dengan Google"** (`btn_google_sign_in`) saat belum login; selalu menampilkan baris status `v2.0.8 • Google Play Services • Proyek` dan menampilkan detail field hilang + tombol **"Periksa Ulang Konfigurasi Firebase"** (`btn_recheck_firebase_status`) bila ada masalah konfigurasi.
+  - **Bukti `aapt2 dump resources` (`app-release 2.0.8.apk`)**: `default_web_client_id` (`0x7f0f0043`), `firestore_database_id` (`0x7f0f004f`), `gcm_defaultSenderId` (`0x7f0f0050`), `google_api_key` (`0x7f0f0054`), `google_app_id` (`0x7f0f0055`), `google_storage_bucket` (`0x7f0f0057`), dan `project_id` (`0x7f0f009e`) seluruhnya hadir setelah R8 shrinking.
+  - **Unit test baru**: `firebaseConfigPolicy_reportsExactMissingFieldsAndReadiness()` + penyesuaian `AppChangelog.ENTRIES.size == 9` (`v2.0.8` / `versionCode = 9`).
 
 ### Hotfix `v2.0.7` — 4 Slider Blur Independen, Blur Sidebar Realtime, Transisi Gradasi Oklab & Fix Total Blur Foto Latar
 - **Akar masalah yang ditemukan saat audit kode aktual**:
@@ -183,6 +197,6 @@ Perubahan skema sebelumnya pada `MIGRATION_1_2`:
 
 ## 8. Deviasi & Catatan Terbuka (Jujur)
 
-- **Signing Release**: Karena `keystore.properties` dan keystore produksi (`*.jks`) belum tersedia di workspace, APK rilis `v2.0.7` ditandatangani memakai fallback `debugConfig` (`debug.keystore`, `SHA-1: cefd263b27c9646223505a49842e398bcc216392`). Ganti dengan keystore rilis sebelum upload ke Play Store (dan daftarkan SHA-1 keystore produksi di Firebase).
+- **Signing Release**: Karena `keystore.properties` dan keystore produksi (`*.jks`) belum tersedia di workspace, APK rilis `v2.0.8` ditandatangani memakai fallback `debugConfig` (`debug.keystore`, `SHA-1: cefd263b27c9646223505a49842e398bcc216392`). Ganti dengan keystore rilis sebelum upload ke Play Store (dan daftarkan SHA-1 keystore produksi di Firebase).
 - **Firebase Cloud Backup**: Sudah diprovisikan dan aktif di `gen-lang-client-0436417891` (`ai-studio-android-nescoffe-c8752eb6-1310-4b5c-9149-cf424a3b6af2`) dengan `firestore.rules` sudah di-deploy. `node` tidak tersedia pada `PATH` di container sehingga `firestore.test.js` belum dijalankan terhadap emulator lokal.
 - **Pengecualian Backup & Auto-Backup (Lokal-only)**: `nescoffee_secure_keys.xml` (Gemini API key pribadi) dikecualikan di `res/xml/backup_rules.xml`, `res/xml/data_extraction_rules.xml`, serta `BackupPayload`. File audio biner lokal (`filesDir/custom_chimes/` dan `filesDir/voice_packs/`) juga sengaja tidak diunggah ke Cloud Backup.

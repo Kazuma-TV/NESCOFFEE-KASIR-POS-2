@@ -21,3 +21,21 @@
 -keep class com.aistudio.nescoffee.kasirpos.qris.** { *; }
 -dontwarn com.google.firebase.**
 -dontwarn androidx.credentials.**
+-dontwarn com.google.android.libraries.identity.googleid.**
+-dontwarn com.google.android.gms.auth.**
+
+# Login Google (Credential Manager + Google ID Token) & Firebase Auth/Firestore
+-keep class androidx.credentials.** { *; }
+-keep interface androidx.credentials.** { *; }
+-keep class com.google.android.libraries.identity.googleid.** { *; }
+-keep class com.google.android.gms.auth.** { *; }
+-keep class com.google.android.gms.common.GoogleApiAvailability { *; }
+-keep class com.google.android.gms.common.ConnectionResult { *; }
+-keep class com.google.firebase.FirebaseApp { *; }
+-keep class com.google.firebase.FirebaseOptions { *; }
+-keep class com.google.firebase.FirebaseOptions$Builder { *; }
+-keep class com.google.firebase.auth.** { *; }
+-keep class com.google.firebase.firestore.** { *; }
+-keep class com.aistudio.nescoffee.kasirpos.data.backup.CloudBackupMeta { *; }
+-keep class com.aistudio.nescoffee.kasirpos.data.backup.FirebaseCloudBackupManager { *; }
+
